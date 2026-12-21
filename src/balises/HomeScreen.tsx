@@ -91,10 +91,26 @@ export function HomeScreen({ profile }: { profile: Profile }) {
             )}
           </a>
           <div className="flex flex-none items-center gap-1.5 pr-3">
-            <a href={`#/e/${e.id}`} className={actionClass} title={eventStatus(e) === 'expired' ? 'Voir le replay' : 'Ouvrir la carte'}>
-              <Icon d={eventStatus(e) === 'expired' ? ICON_PLAY : ICON_MAP} />
-              <span className="hidden md:inline">{eventStatus(e) === 'expired' ? 'Replay' : 'Carte'}</span>
-            </a>
+            {eventStatus(e) === 'active' ? (
+              // Même bouton que le replay, version direct : lecture + point vert qui pulse.
+              <a
+                href={`#/e/${e.id}`}
+                className={`${actionClass} relative border-emerald-400/60 text-emerald-300 hover:border-emerald-300 hover:bg-emerald-400/10`}
+                title="Voir le direct"
+              >
+                <Icon d={ICON_PLAY} />
+                <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                </span>
+                <span className="hidden md:inline">Direct</span>
+              </a>
+            ) : (
+              <a href={`#/e/${e.id}`} className={actionClass} title={eventStatus(e) === 'expired' ? 'Voir le replay' : 'Ouvrir la carte'}>
+                <Icon d={eventStatus(e) === 'expired' ? ICON_PLAY : ICON_MAP} />
+                <span className="hidden md:inline">{eventStatus(e) === 'expired' ? 'Replay' : 'Carte'}</span>
+              </a>
+            )}
             <CopyLinkButton url={publicEventUrl(e.share_token)} />
             {eventStatus(e) === 'expired' ? (
               <a href={`#/nouveau?depuis=${e.id}`} className={actionClass} title="Relancer avec les mêmes bateaux">

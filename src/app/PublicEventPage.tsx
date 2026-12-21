@@ -54,14 +54,18 @@ export function PublicEventPage({ token, onBack, actions }: PublicEventPageProps
   const { loading: loadingTelemetry, error: telemetryError, live } = usePublicTelemetry(token, event?.ends_at ?? null);
 
 
-  const statusExtras = (onBack || actions) && (
+  // Écrans sans carte (à venir, en attente, aucune position) : « Gérer » sert
+  // tant que l'entraînement n'est pas fini ; une fois fini, il n'y a plus rien à gérer ici.
+  const ended = event?.ends_at ? new Date(event.ends_at).getTime() <= Date.now() : false;
+  const statusActions = ended ? null : actions;
+  const statusExtras = (onBack || statusActions) && (
     <div className="flex flex-wrap items-center justify-center gap-2">
       {onBack && (
         <button type="button" onClick={onBack} className="glass h-10 rounded-full border px-4 text-sm font-semibold">
           ← Mes entraînements
         </button>
       )}
-      {actions}
+      {statusActions}
     </div>
   );
 

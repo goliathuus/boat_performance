@@ -120,9 +120,16 @@ export function BalisesApp() {
     <button
       type="button"
       onClick={() => supabase.auth.signOut()}
-      className="rounded-full px-3 py-1.5 text-sm text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+      title="Déconnexion"
+      aria-label="Déconnexion"
+      className="inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full px-2.5 text-sm text-muted-foreground hover:bg-foreground/10 hover:text-foreground sm:px-3"
     >
-      Déconnexion
+      <svg viewBox="0 0 24 24" className="h-5 w-5 sm:hidden" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+        <path d="M10 17l-5-5 5-5" />
+        <path d="M5 12h11" />
+      </svg>
+      <span className="hidden sm:inline">Déconnexion</span>
     </button>
   );
   const subtitle = [profile.club_name, profile.coach_name].filter(Boolean).join(' · ') || profile.email || undefined;

@@ -4,6 +4,7 @@ import type { TrackPoint } from '@/domain/types';
 import { downloadReplayCsv } from '@/lib/replay-csv';
 import { Button } from '@/components/ui/button';
 import { calculateAverageSOGAndCOG } from '@/domain/tracks';
+import { MapPanel } from './MapPanel';
 
 const EyeIcon = ({ off }: { off: boolean }) => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -48,9 +49,10 @@ interface BoatListPanelProps {
   sortMode?: SortMode;
   currentTime: number;
   onCenterBoat?: (sessionId: string) => void;
+  onClose?: () => void;
 }
 
-export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoat, exportTitle = 'entrainement', exportStartsAt = null }: BoatListPanelProps) {
+export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoat, onClose, exportTitle = 'entrainement', exportStartsAt = null }: BoatListPanelProps) {
   const sessions = useReplayStore((state) => state.sessions);
   const selectedSessionIds = useReplayStore((state) => state.selectedSessionIds);
   const hiddenSessionIds = useReplayStore((state) => state.hiddenSessionIds);
@@ -153,43 +155,38 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
 
 
   return (
-    <div className="h-full">
-      {/* Tableau */}
-      <div
-        className="glass border-l rounded-tl-xl p-4 h-full flex flex-col"
-        style={{
-          width: '400px',
-        }}
-      >
-          <div className="flex items-center justify-between mb-4 flex-shrink-0">
-            <h2 className="text-lg font-semibold">Classement</h2>
-            <div className="flex items-center gap-2">
-              <div className="text-xs text-muted-foreground">
-                {sortedBoats.length} bateau{sortedBoats.length > 1 ? 'x' : ''}
-              </div>
-              {selectedSessionIds.length > 0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => downloadReplayCsv(exportTitle, exportStartsAt)}
-                  className="h-7 px-2 text-xs"
-                  title="Télécharger les traces (CSV)"
-                  aria-label="Télécharger les traces en CSV"
-                >
-                  CSV
-                </Button>
-              )}
-            </div>
-          </div>
+    <MapPanel
+      title="Classement"
+      onClose={onClose}
+      aside={
+        <>
+          <span className="text-xs text-muted-foreground">
+            {sortedBoats.length} bateau{sortedBoats.length > 1 ? 'x' : ''}
+          </span>
+          {selectedSessionIds.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => downloadReplayCsv(exportTitle, exportStartsAt)}
+              className="h-8 px-2.5 text-xs"
+              title="Télécharger les traces (CSV)"
+              aria-label="Télécharger les traces en CSV"
+            >
+              CSV
+            </Button>
+          )}
+        </>
+      }
+    >
 
           {/* Sort buttons */}
-          <div className="flex gap-1 mb-3 flex-shrink-0">
+          <div className="flex gap-1 mb-2 flex-shrink-0 sm:mb-3">
         <Button
           variant={sortMode === 'avgSpeed' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setLocalSortMode('avgSpeed')}
-          className="flex-1 text-xs h-7"
-          title="Sort by average SOG"
+          className="flex-1 px-1 text-xs h-9 sm:h-7"
+          title="Trier par vitesse moyenne"
         >
           Selon SOG moy.
         </Button>
@@ -197,8 +194,8 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
           variant={sortMode === 'speed' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setLocalSortMode('speed')}
-          className="flex-1 text-xs h-7"
-          title="Sort by instantaneous SOG"
+          className="flex-1 px-1 text-xs h-9 sm:h-7"
+          title="Trier par vitesse instantanée"
         >
           Selon SOG inst.
         </Button>
@@ -206,29 +203,29 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
           variant={sortMode === 'selection' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setLocalSortMode('selection')}
-          className="flex-1 text-xs h-7"
-          title="Sort by selection order"
+          className="flex-1 px-1 text-xs h-9 sm:h-7"
+          title="Ordre de la liste des bateaux"
         >
-          Selection ?
+          Ordre
         </Button>
       </div>
 
           {/* Table container with scroll */}
-          <div className="overflow-y-auto flex-1 min-h-0">
+          <div className="overflow-auto flex-1 min-h-0 -mx-1 px-1">
         {sortedBoats.length === 0 ? (
           <div className="text-center text-muted-foreground py-4 text-sm">
             Aucun bateau sélectionné
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-xs sm:text-sm">
             <thead className="sticky top-0 bg-card border-b">
               <tr>
                 <th className="p-2 w-6"></th>
-                <th className="text-left p-2 font-semibold text-xs">Nom</th>
-                <th className="text-right p-2 font-semibold text-xs">SOG inst</th>
-                <th className="text-right p-2 font-semibold text-xs">COG inst</th>
-                <th className="text-right p-2 font-semibold text-xs">SOG moy</th>
-                <th className="text-right p-2 font-semibold text-xs">COG moy</th>
+                <th className="text-left px-1.5 py-2 sm:p-2 font-semibold text-xs">Nom</th>
+                <th className="text-right px-1.5 py-2 sm:p-2 font-semibold text-xs leading-tight">SOG inst</th>
+                <th className="text-right px-1.5 py-2 sm:p-2 font-semibold text-xs leading-tight">COG inst</th>
+                <th className="text-right px-1.5 py-2 sm:p-2 font-semibold text-xs leading-tight">SOG moy</th>
+                <th className="text-right px-1.5 py-2 sm:p-2 font-semibold text-xs leading-tight">COG moy</th>
               </tr>
             </thead>
             <tbody>
@@ -268,7 +265,7 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
                         }}
                         title={boat.isHidden ? 'Afficher la trace' : 'Masquer la trace'}
                         aria-label={boat.isHidden ? 'Afficher la trace' : 'Masquer la trace'}
-                        className={`grid place-items-center h-5 w-5 rounded border transition-colors ${
+                        className={`grid place-items-center h-8 w-8 sm:h-5 sm:w-5 rounded border transition-colors ${
                           boat.isHidden
                             ? 'bg-muted/50 border-border hover:bg-muted text-muted-foreground'
                             : 'bg-background/40 border-border hover:bg-accent/30'
@@ -278,8 +275,8 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
                       </button>
                     </td>
                     {/* Nom du bateau */}
-                    <td className="p-2">
-                      <div className="flex items-center gap-2">
+                    <td className="px-1.5 py-2 sm:p-2 max-w-[8rem] sm:max-w-none">
+                      <div className="flex min-w-0 items-center gap-2">
                         <div
                           className="w-3 h-3 rounded-full flex-shrink-0 border border-border"
                           style={{ backgroundColor: boat.color }}
@@ -293,7 +290,7 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
                       </div>
                     </td>
                     {/* SOG instantanée */}
-                    <td className="p-2 text-right font-mono">
+                    <td className="px-1.5 py-2 sm:p-2 text-right font-mono">
                       {boat.speed !== null ? (
                         <span>{boat.speed.toFixed(1)}</span>
                       ) : (
@@ -301,7 +298,7 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
                       )}
                     </td>
                     {/* COG instantanée */}
-                    <td className="p-2 text-right font-mono">
+                    <td className="px-1.5 py-2 sm:p-2 text-right font-mono">
                       {boat.cog !== null && boat.cog !== undefined ? (
                         <span>{boat.cog.toFixed(0)}°</span>
                       ) : (
@@ -309,7 +306,7 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
                       )}
                     </td>
                     {/* SOG moyenne */}
-                    <td className="p-2 text-right font-mono">
+                    <td className="px-1.5 py-2 sm:p-2 text-right font-mono">
                       {boat.avgSOG !== null ? (
                         <span>{boat.avgSOG.toFixed(1)}</span>
                       ) : (
@@ -317,7 +314,7 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
                       )}
                     </td>
                     {/* COG moyenne */}
-                    <td className="p-2 text-right font-mono">
+                    <td className="px-1.5 py-2 sm:p-2 text-right font-mono">
                       {boat.avgCOG !== null ? (
                         <span>{boat.avgCOG.toFixed(0)}°</span>
                       ) : (
@@ -331,8 +328,7 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
           </table>
         )}
           </div>
-        </div>
-    </div>
+    </MapPanel>
   );
 }
 

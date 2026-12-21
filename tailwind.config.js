@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
+  // Téléphone : un toucher ne laisse plus un état « survolé » collé sur le bouton.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     './index.html',
     './src/**/*.{js,ts,jsx,tsx}',

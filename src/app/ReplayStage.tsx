@@ -8,6 +8,7 @@ import { GateRankingWidget } from '@/components/replay/GateRankingWidget';
 import { ReplayControls } from '@/components/replay/ReplayControls';
 import { ToolsPanel } from '@/components/replay/ToolsPanel';
 import { FullscreenButton } from '@/components/replay/FullscreenButton';
+import { MapPanelSlot } from '@/components/replay/MapPanel';
 import { BrandMark } from '@/components/ui/brand';
 import { formatDateRange } from '@/lib/time';
 import { downloadReplayCsv } from '@/lib/replay-csv';
@@ -38,6 +39,13 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
       const next = new Set(prev);
       if (next.has('wind')) next.delete('wind');
       else next.add('wind');
+      return next;
+    });
+  }, []);
+  const closeWidget = useCallback((widgetId: string) => {
+    setOpenWidgets((prev) => {
+      const next = new Set(prev);
+      next.delete(widgetId);
       return next;
     });
   }, []);
@@ -86,7 +94,8 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
         vitrees sur une ligne). L'evenement remplace le bouton retour ; les
         dates disparaissent sur telephone pour laisser la carte respirer.
       */}
-      <div className="absolute left-2 right-14 top-2 z-[1000] flex items-center gap-2 safe-top sm:left-16 sm:right-auto sm:top-3 sm:max-w-[calc(100%-4rem-15rem)]">
+      {/* Téléphone : toute la largeur ; la pastille des bateaux est en dessous, à droite. */}
+      <div className="absolute left-2 right-2 top-2 z-[1000] flex items-center gap-2 safe-top sm:left-16 sm:right-auto sm:top-3 sm:max-w-[calc(100%-4rem-15rem)]">
         {onBack && (
           <button
             type="button"
@@ -183,8 +192,9 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
           }}
         />
         {openWidgets.has('boatList') && (
-          <div className="absolute inset-y-0 right-0 z-[1000] max-w-full">
+          <MapPanelSlot>
             <BoatListPanel
+              onClose={() => closeWidget('boatList')}
               exportTitle={title}
               exportStartsAt={startsAt}
               currentTime={clock.currentTime}
@@ -194,11 +204,12 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
                 }
               }}
             />
-          </div>
+          </MapPanelSlot>
         )}
         {openWidgets.has('gateRanking') && (
-          <div className="absolute inset-y-0 right-0 z-[1000] max-w-full">
+          <MapPanelSlot>
             <GateRankingWidget
+              onClose={() => closeWidget('gateRanking')}
               gateStart={gateStart}
               gateFinish={gateFinish}
               gateDrawMode={gateDrawMode}
@@ -216,7 +227,7 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
               onSetCrossingsByBoat={setCrossingsByBoat}
               onSetSelectedBoatId={setSelectedBoatId}
             />
-          </div>
+          </MapPanelSlot>
         )}
       </div>
 

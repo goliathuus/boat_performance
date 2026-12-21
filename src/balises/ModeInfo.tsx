@@ -157,7 +157,8 @@ export function ModeInfoButton({ mode, className }: { mode: TrackingMode; classN
           setOpen(true);
         }}
         className={cn(
-          'grid h-6 w-6 place-items-center rounded-full border border-current/40 font-serif text-xs italic opacity-70 hover:opacity-100',
+          // Zone de toucher agrandie (44 px) sans grossir le rond.
+          "relative grid h-6 w-6 place-items-center rounded-full border border-current/40 font-serif text-xs italic opacity-70 after:absolute after:-inset-2.5 after:content-[''] hover:opacity-100",
           className
         )}
       >

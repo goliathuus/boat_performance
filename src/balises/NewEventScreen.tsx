@@ -324,7 +324,8 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
               <PlanBar plan={effectivePlan} start={startsAt} end={endsAt} modes={modes} />
             </button>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            // Téléphone : une ligne par mode (nom à gauche, rythme à droite) ; ordinateur : trois cartes.
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {modes.filter((m) => !m.planner_only).map((m) => {
                 const on = effectivePlan[0]?.mode === m.code;
                 return (
@@ -334,17 +335,17 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
                       aria-pressed={on}
                       onClick={() => setPlan([{ offsetMin: 0, mode: m.code }])}
                       className={cn(
-                        'h-full w-full rounded-2xl border py-2.5 pl-3 pr-8 text-left transition-colors',
+                        'flex h-full min-h-12 w-full items-center justify-between gap-3 rounded-2xl border py-2.5 pl-4 pr-12 text-left transition-colors sm:block sm:pl-3 sm:pr-8',
                         on ? 'border-primary bg-primary/15' : 'border-input text-muted-foreground hover:text-foreground'
                       )}
                     >
                       <span className="block font-semibold">{m.label}</span>
-                      <span className="block text-xs opacity-80">
+                      <span className="block text-right text-xs opacity-80 sm:text-left">
                         {m.gps_interval_s ? `1 position / ${m.gps_interval_s >= 60 ? `${m.gps_interval_s / 60} min` : `${m.gps_interval_s} s`}` : m.description}
                         {m.budget_hours ? ` · ${m.budget_hours} h max` : ''}
                       </span>
                     </button>
-                    <ModeInfoButton mode={m} className="absolute right-2 top-2" />
+                    <ModeInfoButton mode={m} className="absolute right-3 top-1/2 -translate-y-1/2 sm:right-2 sm:top-2 sm:translate-y-0" />
                   </div>
                 );
               })}
@@ -426,7 +427,8 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
 
       <ErrorNote error={error} />
 
-      <div className="sticky bottom-3 z-10 flex gap-2">
+      {/* Barre d'action collée en bas, sur un fond opaque : le texte ne passe plus dessous. */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex gap-2 bg-gradient-to-t from-background via-background/95 to-background/0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4 sm:-mx-6 sm:px-6">
         <Button variant="outline" size="lg" className="h-14 rounded-2xl" onClick={() => navigate({ name: 'home' })}>
           Annuler
         </Button>

@@ -118,7 +118,7 @@ export function BoatListWidget({ currentTime, onCenterBoat }: BoatListWidgetProp
         title="Afficher la liste des bateaux"
         aria-label="Afficher la liste des bateaux"
         aria-expanded="false"
-        className="absolute top-2 right-0 z-[999] flex items-center gap-1.5 rounded-l-lg border border-r-0 glass px-2 py-1.5 text-xs font-medium shadow-sm hover:bg-accent/40 transition-colors"
+        className="absolute right-0 top-[calc(3.75rem+env(safe-area-inset-top))] z-[999] flex h-10 items-center gap-1.5 rounded-l-full border border-r-0 glass pl-3 pr-2.5 text-sm font-medium shadow-sm hover:bg-accent/40 transition-colors sm:top-2 sm:h-auto sm:rounded-l-lg sm:px-2 sm:py-1.5 sm:text-xs"
       >
         <span className="flex -space-x-1">
           {boatsWithSpeed.slice(0, 4).map((boat) => (
@@ -135,7 +135,8 @@ export function BoatListWidget({ currentTime, onCenterBoat }: BoatListWidgetProp
   }
 
   return (
-    <div className="absolute inset-y-0 right-0 flex flex-col glass border-l rounded-tl-xl p-2 z-[999] w-[168px] sm:w-[210px] max-w-[70vw]">
+    // Téléphone : sous l'en-tête (titre, Gérer), qui restait par-dessus la liste.
+    <div className="absolute right-0 top-[calc(3.75rem+env(safe-area-inset-top))] max-h-[calc(100%-4.5rem)] flex flex-col glass border border-r-0 rounded-l-xl p-2 z-[999] w-[184px] sm:inset-y-0 sm:max-h-none sm:border-y-0 sm:rounded-l-none sm:rounded-tl-xl sm:w-[210px] max-w-[70vw]">
       <div className="flex items-center justify-between gap-2 mb-2 px-1 flex-none">
         <span className="text-xs font-semibold text-muted-foreground">Bateaux</span>
         <button
@@ -144,7 +145,7 @@ export function BoatListWidget({ currentTime, onCenterBoat }: BoatListWidgetProp
           title="Replier la liste"
           aria-label="Replier la liste des bateaux"
           aria-expanded="true"
-          className="rounded p-0.5 text-muted-foreground hover:bg-accent/40 hover:text-foreground transition-colors"
+          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-accent/40 hover:text-foreground transition-colors sm:h-auto sm:w-auto sm:rounded sm:p-0.5"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -184,7 +185,7 @@ export function BoatListWidget({ currentTime, onCenterBoat }: BoatListWidgetProp
                   }
                   onCenterBoat?.(boat.sessionId);
                 }}
-                className={`flex items-center justify-between gap-2 px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
+                className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-sm transition-colors cursor-pointer sm:py-1 sm:rounded sm:text-xs ${
                   hasData ? '' : 'opacity-50'
                 } ${isHidden ? 'opacity-60' : ''} ${
                   isFocused 
@@ -211,7 +212,7 @@ export function BoatListWidget({ currentTime, onCenterBoat }: BoatListWidgetProp
                     }}
                     title={isHidden ? 'Afficher la trace' : 'Masquer la trace'}
                     aria-label={isHidden ? 'Afficher la trace' : 'Masquer la trace'}
-                    className={`flex-shrink-0 grid place-items-center h-5 w-5 rounded border transition-colors ${
+                    className={`flex-shrink-0 grid place-items-center h-7 w-7 rounded border transition-colors sm:h-5 sm:w-5 ${
                       isHidden
                         ? 'bg-muted/50 border-border hover:bg-muted text-muted-foreground'
                         : 'bg-background/40 border-border hover:bg-accent/30'

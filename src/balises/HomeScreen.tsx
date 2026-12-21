@@ -70,8 +70,9 @@ export function HomeScreen({ profile }: { profile: Profile }) {
     const owner = owners.get(e.owner_id);
     return (
       <li key={e.id}>
-        <Card className="flex items-center gap-3 p-0 transition-colors hover:border-primary/50 sm:p-0">
-          <a href={`#/e/${e.id}`} className="block min-w-0 flex-1 py-3.5 pl-4">
+        {/* Téléphone : le texte sur toute la largeur, les actions dessous ; ordinateur : sur une ligne. */}
+        <Card className="flex flex-col p-0 transition-colors hover:border-primary/50 sm:flex-row sm:items-center sm:gap-3 sm:p-0">
+          <a href={`#/e/${e.id}`} className="block min-w-0 flex-1 px-4 pb-2 pt-3.5 sm:py-3.5 sm:pr-0">
             <div className="flex items-center gap-2">
               <span
                 title={eventStatus(e) === 'active' ? 'En cours' : eventStatus(e) === 'upcoming' ? 'À venir' : 'Terminé'}
@@ -82,7 +83,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
                 <StatusPill status={eventStatus(e)} />
               </span>
             </div>
-            <div className="mt-0.5 truncate text-sm text-muted-foreground">
+            <div className="mt-0.5 text-sm text-muted-foreground sm:truncate">
               {formatWhen(e.starts_at)} → {formatWhen(effectiveEnd(e))}
               {isAdmin && owner && owner.id !== profile.id && <> · {owner.club_name || owner.email}</>}
             </div>
@@ -92,7 +93,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
               </div>
             )}
           </a>
-          <div className="flex flex-none items-center gap-1.5 pr-3">
+          <div className="flex flex-none items-center gap-1.5 px-3 pb-3 sm:pb-0 sm:pl-0 [&>*]:flex-1 sm:[&>*]:flex-none">
             {eventStatus(e) === 'active' ? (
               // Même bouton que le replay, version direct : lecture + point vert qui pulse.
               <a
@@ -105,24 +106,24 @@ export function HomeScreen({ profile }: { profile: Profile }) {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
                 </span>
-                <span className="hidden md:inline">Direct</span>
+                <span className="sm:hidden md:inline">Direct</span>
               </a>
             ) : (
               <a href={`#/e/${e.id}`} className={actionClass} title={eventStatus(e) === 'expired' ? 'Voir le replay' : 'Ouvrir la carte'}>
                 <Icon d={eventStatus(e) === 'expired' ? ICON_PLAY : ICON_MAP} />
-                <span className="hidden md:inline">{eventStatus(e) === 'expired' ? 'Replay' : 'Carte'}</span>
+                <span className="sm:hidden md:inline">{eventStatus(e) === 'expired' ? 'Replay' : 'Carte'}</span>
               </a>
             )}
             <CopyLinkButton url={publicEventUrl(e.share_token)} />
             {eventStatus(e) === 'expired' ? (
               <a href={`#/nouveau?depuis=${e.id}`} className={actionClass} title="Relancer avec les mêmes bateaux">
                 <Icon d={ICON_REPLAY} />
-                <span className="hidden md:inline">Relancer</span>
+                <span className="sm:hidden md:inline">Relancer</span>
               </a>
             ) : (
               <a href={`#/e/${e.id}?gerer`} className={actionClass} title="Modifier l’entraînement">
                 <Icon d={ICON_EDIT} />
-                <span className="hidden md:inline">Modifier</span>
+                <span className="sm:hidden md:inline">Modifier</span>
               </a>
             )}
           </div>
@@ -171,7 +172,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
 }
 
 const actionClass =
-  'inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-input px-2.5 text-xs font-semibold text-foreground/90 transition-colors hover:border-primary/60 hover:bg-primary/10';
+  'inline-flex h-10 min-w-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-input px-2.5 text-xs font-semibold text-foreground/90 transition-colors hover:border-primary/60 hover:bg-primary/10';
 
 const ICON_MAP = ['M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z', 'M9 4v14', 'M15 6v14'];
 const ICON_PLAY = ['M7 5v14l11-7z'];
@@ -212,6 +213,7 @@ function CopyLinkButton({ url }: { url: string }) {
       className={`${actionClass} ${copied ? 'border-emerald-400/60 text-emerald-300' : ''}`}
     >
       <Icon d={copied ? ICON_CHECK : ICON_LINK} />
+      <span className="sm:hidden">{copied ? 'Copié' : 'Lien'}</span>
       <span className="hidden md:inline">{copied ? 'Copié' : 'Lien public'}</span>
     </button>
   );

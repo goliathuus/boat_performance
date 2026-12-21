@@ -184,7 +184,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="dark glass max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border bg-background/95 p-5 text-foreground safe-bottom sm:max-w-md sm:rounded-3xl"
+        className="dark glass max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border bg-background/95 p-5 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] text-foreground sm:max-w-md sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between gap-3">

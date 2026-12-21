@@ -1,6 +1,7 @@
 import { useReplayStore } from '@/state/useReplayStore';
 import type { Gate, Result, Crossing } from '@/types';
 import { formatTime } from '@/lib/time';
+import { MapPanel } from './MapPanel';
 
 const EyeIcon = ({ off }: { off: boolean }) => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -38,6 +39,7 @@ interface GateRankingWidgetProps {
   onSetRankings: (rankings: Result[]) => void;
   onSetCrossingsByBoat: (crossings: Map<string, { start?: Crossing; finish?: Crossing }>) => void;
   onSetSelectedBoatId: (boatId: string | null) => void;
+  onClose?: () => void;
 }
 
 export function GateRankingWidget({
@@ -57,6 +59,7 @@ export function GateRankingWidget({
   onSetRankings,
   onSetCrossingsByBoat,
   onSetSelectedBoatId,
+  onClose,
 }: GateRankingWidgetProps) {
   const sessions = useReplayStore((state) => state.sessions);
   const hiddenSessionIds = useReplayStore((state) => state.hiddenSessionIds);
@@ -74,28 +77,23 @@ export function GateRankingWidget({
   };
 
   return (
-    <div className="h-full">
-      <div
-        className="glass border-l rounded-tl-xl p-4 h-full flex flex-col"
-        style={{
-          width: '400px',
-        }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4 flex-shrink-0">
-          <h2 className="text-lg font-semibold">Classement aux portes</h2>
-          {(gateStart || gateFinish) && (
-            <button
-              onClick={handleReset}
-              className="text-xs text-muted-foreground hover:text-foreground"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-
-        {/* Controls Section */}
-        <div className="flex flex-col gap-2 mb-4 flex-shrink-0">
+    <MapPanel
+      title="Classement aux portes"
+      onClose={onClose}
+      aside={
+        (gateStart || gateFinish) && (
+          <button
+            type="button"
+            onClick={handleReset}
+            className="h-8 rounded-full px-2.5 text-xs text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+          >
+            Effacer
+          </button>
+        )
+      }
+    >
+        {/* Téléphone : les deux boutons côte à côte, la carte garde la place. */}
+        <div className="grid grid-cols-2 gap-2 mb-2 flex-shrink-0 sm:mb-4 sm:grid-cols-1">
           <button
             onClick={() => {
               if (gateDrawMode === 'drawStart') {
@@ -107,7 +105,7 @@ export function GateRankingWidget({
                 if (gateDrawMode === 'drawFinish') onSetGateDrawMode('drawStart');
               }
             }}
-            className={`text-xs px-3 py-2 rounded transition-colors ${
+            className={`min-h-10 text-xs px-3 py-2 rounded-lg transition-colors ${
               gateDrawMode === 'drawStart'
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-muted hover:bg-accent'
@@ -126,7 +124,7 @@ export function GateRankingWidget({
                 if (gateDrawMode === 'drawStart') onSetGateDrawMode('drawFinish');
               }
             }}
-            className={`text-xs px-3 py-2 rounded transition-colors ${
+            className={`min-h-10 text-xs px-3 py-2 rounded-lg transition-colors ${
               gateDrawMode === 'drawFinish'
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-muted hover:bg-accent'
@@ -135,28 +133,28 @@ export function GateRankingWidget({
             {gateFinish ? '✓ Ligne arrivée' : 'Tracer arrivée'}
           </button>
           {gateDrawMode !== 'none' && (
-            <div className="text-xs text-muted-foreground px-1">
-              Cliquez 2 points sur la carte
+            <div className="col-span-2 text-xs text-muted-foreground px-1 sm:col-span-1">
+              Touche ou clique 2 points sur la carte
             </div>
           )}
         </div>
 
         {/* Ranking Table Section */}
         {gateStart && gateFinish && rankings.length > 0 && (
-          <div className="overflow-y-auto flex-1 min-h-0">
-            <table className="w-full text-sm">
+          <div className="overflow-auto flex-1 min-h-0">
+            <table className="w-full text-xs sm:text-sm">
               <thead className="sticky top-0 bg-background border-b">
                 <tr>
-                  <th className="text-left p-2 font-semibold text-xs">Rang</th>
+                  <th className="text-left px-1.5 py-2 sm:p-2 font-semibold text-xs">#</th>
                   <th className="p-2 w-6"></th>
-                  <th className="text-left p-2 font-semibold text-xs">Bateau</th>
-                  <th className="text-right p-2 font-semibold text-xs">Temps</th>
-                  <th className="text-right p-2 font-semibold text-xs">Vit. moy</th>
-                  <th className="text-right p-2 font-semibold text-xs">COG moy</th>
-                  <th className="text-right p-2 font-semibold text-xs">Distance</th>
-                  <th className="text-right p-2 font-semibold text-xs">tStart</th>
-                  <th className="text-right p-2 font-semibold text-xs">tFinish</th>
-                  <th className="text-right p-2 font-semibold text-xs">Écart</th>
+                  <th className="text-left px-1.5 py-2 sm:p-2 font-semibold text-xs">Bateau</th>
+                  <th className="text-right px-1.5 py-2 sm:p-2 font-semibold text-xs">Temps</th>
+                  <th className="text-right px-1.5 py-2 sm:p-2 font-semibold text-xs leading-tight">Vit. moy<span className="block font-normal text-muted-foreground">nds</span></th>
+                  <th className="hidden sm:table-cell text-right p-2 font-semibold text-xs">COG moy</th>
+                  <th className="text-right px-1.5 py-2 sm:p-2 font-semibold text-xs leading-tight">Dist.<span className="block font-normal text-muted-foreground">NM</span></th>
+                  <th className="hidden sm:table-cell text-right p-2 font-semibold text-xs">Départ</th>
+                  <th className="hidden sm:table-cell text-right p-2 font-semibold text-xs">Arrivée</th>
+                  <th className="text-right px-1.5 py-2 sm:p-2 font-semibold text-xs">Écart</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,7 +181,7 @@ export function GateRankingWidget({
                           : 'hover:bg-accent/30'
                       }`}
                     >
-                      <td className="p-2 font-mono">{index + 1}</td>
+                      <td className="px-1.5 py-2 sm:p-2 font-mono">{index + 1}</td>
                       <td className="p-1 w-6">
                         <button
                           type="button"
@@ -193,7 +191,7 @@ export function GateRankingWidget({
                           }}
                           title={isHidden ? 'Afficher la trace' : 'Masquer la trace'}
                           aria-label={isHidden ? 'Afficher la trace' : 'Masquer la trace'}
-                          className={`grid place-items-center h-5 w-5 rounded border transition-colors ${
+                          className={`grid place-items-center h-8 w-8 sm:h-5 sm:w-5 rounded border transition-colors ${
                             isHidden
                               ? 'bg-muted/50 border-border hover:bg-muted text-muted-foreground'
                               : 'bg-background/40 border-border hover:bg-accent/30'
@@ -202,8 +200,8 @@ export function GateRankingWidget({
                           <EyeIcon off={isHidden} />
                         </button>
                       </td>
-                      <td className="p-2">
-                        <div className="flex items-center gap-2">
+                      <td className="px-1.5 py-2 sm:p-2 max-w-[7rem] sm:max-w-none">
+                        <div className="flex min-w-0 items-center gap-2">
                           <div
                             className="w-3 h-3 rounded-full flex-shrink-0 border border-border"
                             style={{ backgroundColor: boatColor }}
@@ -216,25 +214,25 @@ export function GateRankingWidget({
                           </span>
                         </div>
                       </td>
-                      <td className="p-2 text-right font-mono">
+                      <td className="px-1.5 py-2 sm:p-2 text-right font-mono">
                         {minutes}:{seconds.toString().padStart(2, '0')}
                       </td>
-                      <td className="p-2 text-right font-mono text-xs">
-                        {result.avgSpeed.toFixed(1)} kn
+                      <td className="px-1.5 py-2 sm:p-2 text-right font-mono text-xs">
+                        {result.avgSpeed.toFixed(1)}
                       </td>
-                      <td className="p-2 text-right font-mono text-xs">
+                      <td className="hidden sm:table-cell p-2 text-right font-mono text-xs">
                         {result.avgCOG !== undefined ? `${result.avgCOG.toFixed(0)}°` : '—'}
                       </td>
-                      <td className="p-2 text-right font-mono text-xs">
-                        {result.distanceNm.toFixed(2)} NM
+                      <td className="px-1.5 py-2 sm:p-2 text-right font-mono text-xs">
+                        {result.distanceNm.toFixed(2)}
                       </td>
-                      <td className="p-2 text-right font-mono text-xs">
+                      <td className="hidden sm:table-cell p-2 text-right font-mono text-xs">
                         {formatTime(result.tStart)}
                       </td>
-                      <td className="p-2 text-right font-mono text-xs">
+                      <td className="hidden sm:table-cell p-2 text-right font-mono text-xs">
                         {formatTime(result.tFinish)}
                       </td>
-                      <td className="p-2 text-right font-mono text-xs">
+                      <td className="px-1.5 py-2 sm:p-2 text-right font-mono text-xs">
                         {index === 0 ? (
                           <span className="text-muted-foreground">—</span>
                         ) : (
@@ -252,11 +250,10 @@ export function GateRankingWidget({
         )}
         {gateStart && gateFinish && rankings.length === 0 && (
           <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">
-            Aucun bateau n'a franchi les deux gates
+            Aucun bateau n’a franchi les deux lignes
           </div>
         )}
-      </div>
-    </div>
+    </MapPanel>
   );
 }
 

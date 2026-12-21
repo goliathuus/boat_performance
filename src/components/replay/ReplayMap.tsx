@@ -273,10 +273,12 @@ function GateRankingCalculator({ gateStart, gateFinish, boats, onRankingsCompute
       return;
     }
 
-    // Create project function using Leaflet's latLngToLayerPoint
+    // Projection Mercator en mètres, sans arrondi et indépendante du zoom.
+    // latLngToLayerPoint arrondit au pixel : avec des points denses, beaucoup
+    // tombaient pile sur la ligne et aucun franchissement n'était compté.
     const project: (lon: number, lat: number) => Vec2 = (lon, lat) => {
-      const point = map.latLngToLayerPoint(L.latLng(lat, lon));
-      return { x: point.x, y: point.y };
+      const point = map.options.crs!.project(L.latLng(lat, lon));
+      return { x: point.x, y: -point.y };
     };
 
     // Convert sessions to BoatTrack format

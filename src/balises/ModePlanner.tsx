@@ -256,7 +256,7 @@ export function ModePlanner({
         Un mode par zone n’est pas possible : la configuration des balises Solustop ne connaît pas les zones.
       </p>
 
-      <div className="sticky bottom-3 z-10">
+      <div className="sticky bottom-0 z-10 -mx-4 bg-gradient-to-t from-background via-background/95 to-background/0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4 sm:-mx-6 sm:px-6">
         <button
           type="button"
           onClick={onDone}

@@ -271,7 +271,7 @@ function Kpi({
       >
         {value ?? '…'}
       </div>
-      {sub && <div className="truncate text-[11px] text-muted-foreground">{sub}</div>}
+      {sub && <div className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{sub}</div>}
     </div>
   );
 }

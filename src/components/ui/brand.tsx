@@ -49,7 +49,8 @@ export function PageHeader({
 }) {
   return (
     <header className="glass relative z-10 border-b safe-top">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      {/* Une seule ligne, aussi sur téléphone : les actions restent à droite du titre. */}
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:py-3 sm:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <BrandWordmark className="hidden sm:flex" />
           <BrandMark className="sm:hidden" />
@@ -59,7 +60,7 @@ export function PageHeader({
             {subtitle && <p className="hidden truncate text-xs text-muted-foreground lg:block">{subtitle}</p>}
           </div>
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 sm:flex-none sm:flex-nowrap">{actions}</div>}
+        {actions && <div className="flex flex-none items-center gap-2">{actions}</div>}
       </div>
       {children && <div className="mx-auto max-w-6xl px-4 sm:px-6">{children}</div>}
     </header>

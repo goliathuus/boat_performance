@@ -1,7 +1,7 @@
 /**
- * Planning du suivi : une suite de créneaux (Mode 1 / High / Medium / Low)
+ * Planning du suivi : une suite de créneaux (High / Medium / Low)
  * entre le départ et la fin de l'entraînement, avec les garde-fous
- * (Mode 1 + High 6 h, Medium 12 h).
+ * (High 6 h, Medium 12 h).
  *
  * Les créneaux sont gardés en minutes depuis le départ : changer l'heure de
  * départ décale tout le planning.
@@ -16,7 +16,6 @@ export interface PlanSlot {
 }
 
 export const MODE_COLORS: Record<string, string> = {
-  course_1s: 'bg-fuchsia-500',
   course: 'bg-orange-500',
   entrainement: 'bg-sky-500',
   low: 'bg-slate-500',
@@ -210,7 +209,7 @@ export function ModePlanner({
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 {modes.map((m) => (
                   <button
                     key={m.code}
@@ -241,7 +240,7 @@ export function ModePlanner({
       </button>
 
       <p className="text-xs text-muted-foreground">
-        Garde-fous : Mode 1 et High 6 h au total, Medium 12 h, par entraînement. Low sans limite.
+        Garde-fous : High 6 h, Medium 12 h, par entraînement. Low sans limite.
         Un mode par zone n’est pas possible : la configuration des balises Solustop ne connaît pas les zones.
       </p>
 

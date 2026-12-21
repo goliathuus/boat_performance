@@ -39,7 +39,7 @@ export interface TrackingMode {
   is_default: boolean;
   is_standby: boolean;
   sort: number;
-  /** Modes qui partagent la même limite d'heures (Mode 1 et High). */
+  /** Modes qui partagent la même limite d'heures (ex. High). */
   budget_group: string | null;
   /** Heures au maximum par entraînement pour ce groupe (null = aucune limite). */
   budget_hours: number | null;

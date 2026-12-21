@@ -328,7 +328,7 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
               <PlanBar plan={effectivePlan} start={startsAt} end={endsAt} modes={modes} />
             </button>
           ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-3 gap-2">
               {modes.map((m) => {
                 const on = effectivePlan[0]?.mode === m.code;
                 return (

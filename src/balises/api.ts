@@ -74,6 +74,21 @@ export function modeBudget(
   });
 }
 
+/** Configuration Solustop d'un mode, lue en direct (masques de réveil GPS et GSM). */
+export interface ModeConfig {
+  mode_code: string;
+  preset_id: number;
+  preset_name: string | null;
+  gps: Array<{ mask: number; interval: number }> | null;
+  gsm: Array<{ mask: number; interval: number }> | null;
+}
+
+export async function getModeConfigs(): Promise<ModeConfig[]> {
+  const { data, error } = await supabase.rpc('get_mode_configs');
+  if (error) fail('Lecture des configurations Solustop', error);
+  return (data ?? []) as ModeConfig[];
+}
+
 export async function listEventSegments(eventId: string): Promise<Segment[]> {
   const { data, error } = await supabase
     .from('event_segments')

@@ -9,6 +9,7 @@
 import { cn } from '@/lib/utils';
 import { modeBudget, type TrackingMode } from './api';
 import { Card, inputClass } from './ui';
+import { ModeInfoButton } from './ModeInfo';
 
 export interface PlanSlot {
   offsetMin: number;
@@ -168,6 +169,15 @@ export function ModePlanner({
           <p className="text-sm text-muted-foreground">
             Découpe l’entraînement en créneaux. Chaque changement de mode est programmé sur les balises à l’avance.
           </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          {modes.map((m) => (
+            <span key={m.code} className="flex items-center gap-1.5">
+              <span className={cn('h-2.5 w-2.5 rounded-full', modeColor(m.code))} />
+              {m.label}
+              <ModeInfoButton mode={m} className="h-5 w-5 text-[11px]" />
+            </span>
+          ))}
         </div>
         <PlanBar plan={plan} start={start} end={end} modes={modes} />
         <BudgetMeters plan={plan} start={start} end={end} modes={modes} />

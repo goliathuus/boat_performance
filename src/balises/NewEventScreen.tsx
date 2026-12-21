@@ -25,6 +25,7 @@ import {
 } from './api';
 import { Card, Choice, ErrorNote, Field, SectionTitle, beaconLabel, inputClass, navigate } from './ui';
 import { Battery, useBeaconsStatus } from './beaconVisuals';
+import { ModeInfoButton } from './ModeInfo';
 import { BudgetMeters, ModePlanner, PlanBar, normalizePlan, planBudget, type PlanSlot } from './ModePlanner';
 
 /** Durées rapides (en heures) : elles remplissent l'heure de fin. */
@@ -332,22 +333,24 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
               {modes.map((m) => {
                 const on = effectivePlan[0]?.mode === m.code;
                 return (
-                  <button
-                    key={m.code}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setPlan([{ offsetMin: 0, mode: m.code }])}
-                    className={cn(
-                      'rounded-2xl border px-3 py-2.5 text-left transition-colors',
-                      on ? 'border-primary bg-primary/15' : 'border-input text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    <span className="block font-semibold">{m.label}</span>
-                    <span className="block text-xs opacity-80">
-                      {m.gps_interval_s ? `1 position / ${m.gps_interval_s >= 60 ? `${m.gps_interval_s / 60} min` : `${m.gps_interval_s} s`}` : m.description}
-                      {m.budget_hours ? ` · ${m.budget_hours} h max` : ''}
-                    </span>
-                  </button>
+                  <div key={m.code} className="relative">
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setPlan([{ offsetMin: 0, mode: m.code }])}
+                      className={cn(
+                        'h-full w-full rounded-2xl border py-2.5 pl-3 pr-8 text-left transition-colors',
+                        on ? 'border-primary bg-primary/15' : 'border-input text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      <span className="block font-semibold">{m.label}</span>
+                      <span className="block text-xs opacity-80">
+                        {m.gps_interval_s ? `1 position / ${m.gps_interval_s >= 60 ? `${m.gps_interval_s / 60} min` : `${m.gps_interval_s} s`}` : m.description}
+                        {m.budget_hours ? ` · ${m.budget_hours} h max` : ''}
+                      </span>
+                    </button>
+                    <ModeInfoButton mode={m} className="absolute right-2 top-2" />
+                  </div>
                 );
               })}
             </div>

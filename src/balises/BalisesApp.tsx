@@ -101,7 +101,7 @@ export function BalisesApp() {
     );
   }
 
-  if (route.name === 'event') return <EventScreen key={route.id} id={route.id} profile={profile} />;
+  if (route.name === 'event') return <EventScreen key={route.id} id={route.id} profile={profile} manage={route.manage} />;
 
   const isAdmin = profile.role === 'admin';
   const tabs = (

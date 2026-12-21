@@ -44,10 +44,11 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function EventScreen({ id, profile }: { id: string; profile: Profile }) {
+export function EventScreen({ id, profile, manage = false }: { id: string; profile: Profile; manage?: boolean }) {
   const [event, setEvent] = useState<EventRow | null | undefined>(undefined);
   const [version, setVersion] = useState(0);
-  const [open, setOpen] = useState(false);
+  // Ouvert d'emblée quand on arrive par « Modifier » depuis la liste.
+  const [open, setOpen] = useState(manage);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {

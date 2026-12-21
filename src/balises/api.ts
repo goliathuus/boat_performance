@@ -252,6 +252,30 @@ export async function extendEvent(eventId: string, newEnd: Date): Promise<void> 
   if (error) fail('Prolongation', error);
 }
 
+/** Nouvelle heure de fin, plus tôt ou plus tard (3 jours maximum au total). */
+export async function setEventEnd(eventId: string, newEnd: Date): Promise<void> {
+  const { error } = await supabase.rpc('set_event_end', { p_event_id: eventId, p_new_ends_at: newEnd.toISOString() });
+  if (error) fail('Changement de fin', error);
+}
+
+/** Ajoute des balises à un entraînement pas encore terminé ; elles reçoivent le planning restant. */
+export async function addEventBeacons(eventId: string, beacons: Array<{ beacon_id: string; display_name: string }>): Promise<void> {
+  const { error } = await supabase.rpc('add_event_beacons', { p_event_id: eventId, p_beacons: beacons });
+  if (error) fail('Ajout des balises', error);
+}
+
+/** Retire une balise : envois annulés, Veille tout de suite si l'entraînement a commencé. */
+export async function removeEventBeacon(eventBeaconId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_event_beacon', { p_event_beacon_id: eventBeaconId });
+  if (error) fail('Retrait de la balise', error);
+}
+
+/** Supprime un entraînement (envois annulés, balises en Veille s'il avait commencé). */
+export async function deleteEvent(eventId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_event', { p_event_id: eventId });
+  if (error) fail('Suppression', error);
+}
+
 export async function renameEvent(eventId: string, name: string): Promise<void> {
   const { error } = await supabase.from('events').update({ name }).eq('id', eventId);
   if (error) fail('Renommage', error);

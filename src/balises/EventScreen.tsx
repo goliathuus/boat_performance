@@ -9,18 +9,22 @@ import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { useReplayStore } from '@/state/useReplayStore';
 import {
+  addEventBeacons,
+  deleteEvent,
   effectiveEnd,
   eventStatus,
-  extendEvent,
   getEvent,
   listBeacons,
   listConfigCommands,
   listEventBeacons,
   listEventSegments,
+  listEvents,
   listModes,
   publicEventUrl,
   renameEvent,
+  removeEventBeacon,
   renameEventBeacon,
+  setEventEnd,
   stopEvent,
   type Beacon,
   type ConfigCommand,
@@ -34,6 +38,11 @@ import { PlanBar } from './ModePlanner';
 import { ErrorNote, SectionTitle, Sheet, beaconLabel, formatWhen, inputClass, navigate } from './ui';
 
 const MAX_SPAN_MS = 72 * 3600_000;
+
+function toLocalInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export function EventScreen({ id, profile }: { id: string; profile: Profile }) {
   const [event, setEvent] = useState<EventRow | null | undefined>(undefined);
@@ -120,6 +129,12 @@ function ManageSheet({
   const [beacons, setBeacons] = useState<Map<string, Beacon>>(new Map());
   const [commands, setCommands] = useState<ConfigCommand[]>([]);
   const [segments, setSegments] = useState<Segment[]>([]);
+  const [otherEvents, setOtherEvents] = useState<EventRow[]>([]);
+  const [allParts, setAllParts] = useState<EventBeaconRow[]>([]);
+  const [adding, setAdding] = useState<Map<string, string> | null>(null); // beacon_id → nom
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [endInput, setEndInput] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [modes, setModes] = useState<TrackingMode[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,17 +151,25 @@ function ManageSheet({
     setName(event.name);
     setError(null);
     setConfirmStop(false);
+    setConfirmDelete(false);
+    setAdding(null);
+    setRemoving(null);
+    setEndInput(toLocalInput(new Date(event.ends_at)));
     let cancelled = false;
     (async () => {
       try {
-        const [p, b, c, sg, ms] = await Promise.all([
+        const [p, b, c, sg, ms, evs, ap] = await Promise.all([
           listEventBeacons([event.id]),
           listBeacons({ includeRemoved: true }),
           listConfigCommands(event.id),
           listEventSegments(event.id),
           listModes(),
+          listEvents(),
+          listEventBeacons(),
         ]);
         if (cancelled) return;
+        setOtherEvents(evs.filter((x) => x.id !== event.id));
+        setAllParts(ap);
         setSegments(sg);
         setModes(ms);
         setParts(p.sort((x, y) => x.display_name.localeCompare(y.display_name)));
@@ -170,14 +193,17 @@ function ManageSheet({
     return m;
   }, [commands]);
 
-  const run = async (fn: () => Promise<void>, remount = true) => {
+  /** Exécute une action ; true si elle a réussi. */
+  const run = async (fn: () => Promise<void>, remount = true): Promise<boolean> => {
     setBusy(true);
     setError(null);
     try {
       await fn();
       await onChanged(remount);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -199,11 +225,36 @@ function ManageSheet({
 
   const start = new Date(event.starts_at).getTime();
   const end = effectiveEnd(event).getTime();
-  const extendOptions = [
-    { label: '+2 h', ms: 2 * 3600_000 },
-    { label: '+6 h', ms: 6 * 3600_000 },
-    { label: '+1 jour', ms: 24 * 3600_000 },
-  ].filter((o) => end + o.ms - start <= MAX_SPAN_MS);
+  const editable = status !== 'expired';
+
+  // Balises du compte libres sur la période de l'entraînement.
+  const inEvent = new Set(parts.map((p) => p.beacon_id));
+  const busyBeacons = new Set(
+    allParts
+      .filter((p) => {
+        const e = otherEvents.find((x) => x.id === p.event_id);
+        return e && new Date(e.starts_at).getTime() < end && effectiveEnd(e).getTime() > start;
+      })
+      .map((p) => p.beacon_id)
+  );
+  const lastName = new Map<string, string>();
+  allParts.forEach((p) => {
+    if (!lastName.has(p.beacon_id)) lastName.set(p.beacon_id, p.display_name);
+  });
+  const freeBeacons = [...beacons.values()]
+    .filter((b) => !b.removed_at && b.owner_id === event.owner_id && !inEvent.has(b.id) && !busyBeacons.has(b.id))
+    .sort((a, b) => (a.short_number ?? 9999) - (b.short_number ?? 9999));
+
+  // Nouvelle fin saisie.
+  const newEnd = new Date(endInput);
+  const newEndError = Number.isNaN(newEnd.getTime())
+    ? 'Heure de fin invalide.'
+    : newEnd.getTime() <= Date.now() + 60_000
+      ? 'La fin doit être dans le futur (sinon, arrête l’entraînement).'
+      : newEnd.getTime() - start > MAX_SPAN_MS
+        ? 'Un entraînement dure 3 jours au maximum.'
+        : null;
+  const endChanged = !Number.isNaN(newEnd.getTime()) && Math.abs(newEnd.getTime() - new Date(event.ends_at).getTime()) >= 60_000;
 
   return (
     <Sheet open={open} onClose={onClose} title="Gérer l’entraînement">
@@ -266,7 +317,37 @@ function ManageSheet({
                       {hasPoints ? 'Active' : status === 'expired' ? 'Aucun point' : 'En attente'}
                     </span>
                   </div>
-                  <div className="mt-1 px-1 text-xs text-muted-foreground">{b ? beaconLabel(b) : ''}</div>
+                  <div className="mt-1 flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+                    <span>{b ? beaconLabel(b) : ''}</span>
+                    {editable && removing !== p.id && (
+                      <button type="button" className="font-semibold text-red-300 hover:underline" onClick={() => setRemoving(p.id)}>
+                        Retirer
+                      </button>
+                    )}
+                  </div>
+                  {removing === p.id && (
+                    <div className="mt-2 space-y-2 rounded-lg border border-red-400/30 bg-red-400/10 p-2.5 text-xs">
+                      <p>
+                        {status === 'active'
+                          ? 'La balise repasse en veille tout de suite et sa trace disparaît du replay.'
+                          : 'La balise ne recevra rien pour cet entraînement.'}
+                      </p>
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setRemoving(null)}>
+                          Annuler
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          className="flex-1 rounded-lg"
+                          disabled={busy}
+                          onClick={() => run(() => removeEventBeacon(p.id)).then((ok) => ok && setRemoving(null))}
+                        >
+                          Retirer {p.display_name}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   {failed && (
                     <div className="mt-1 px-1 text-xs text-amber-200">
                       Mode de suivi non envoyé à la balise : elle garde son réglage actuel.
@@ -279,11 +360,86 @@ function ManageSheet({
               );
             })}
           </ul>
-          {status !== 'expired' && (
+          {editable && (
             <p className="mt-2 text-xs text-muted-foreground">
               « En attente » : la balise n’a pas encore envoyé de position. Elle peut mettre jusqu’à 30 min à se réveiller.
             </p>
           )}
+          {editable &&
+            (adding === null ? (
+              <Button variant="outline" className="mt-3 h-11 w-full rounded-xl" onClick={() => setAdding(new Map())}>
+                + Ajouter des balises
+              </Button>
+            ) : (
+              <div className="mt-3 space-y-2 rounded-xl border border-primary/40 p-3">
+                {freeBeacons.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Aucune autre balise libre sur ce compte pendant cet entraînement.</p>
+                ) : (
+                  freeBeacons.map((b) => {
+                    const on = adding.has(b.id);
+                    return (
+                      <div key={b.id} className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() =>
+                            setAdding((prev) => {
+                              const next = new Map(prev ?? []);
+                              if (next.has(b.id)) next.delete(b.id);
+                              else next.set(b.id, lastName.get(b.id) ?? '');
+                              return next;
+                            })
+                          }
+                          className="flex min-h-10 items-center gap-2 text-left text-sm"
+                        >
+                          <span
+                            className={`grid h-5 w-5 place-items-center rounded border text-xs ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-input'}`}
+                          >
+                            {on ? '✓' : ''}
+                          </span>
+                          <span className="font-semibold">{beaconLabel(b)}</span>
+                        </button>
+                        {on && (
+                          <input
+                            aria-label={`Nom du bateau pour ${beaconLabel(b)}`}
+                            placeholder="Nom du bateau"
+                            value={adding.get(b.id) ?? ''}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setAdding((prev) => new Map(prev ?? []).set(b.id, v));
+                            }}
+                            className={`${inputClass} h-9 min-w-0 flex-1`}
+                          />
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+                <p className="text-xs text-muted-foreground">Elles reçoivent tout de suite le mode en cours, puis la suite du planning.</p>
+                <div className="flex gap-2">
+                  <Button variant="outline" className="h-10 rounded-xl" onClick={() => setAdding(null)}>
+                    Annuler
+                  </Button>
+                  <Button
+                    className="h-10 flex-1 rounded-xl"
+                    disabled={busy || adding.size === 0}
+                    onClick={() =>
+                      run(() =>
+                        addEventBeacons(
+                          event.id,
+                          [...adding].map(([beacon_id, display_name]) => {
+                            const b = beacons.get(beacon_id)!;
+                            return { beacon_id, display_name: display_name.trim() || beaconLabel(b) };
+                          })
+                        )
+                      ).then((ok) => ok && setAdding(null))
+                    }
+                  >
+                    Ajouter ({adding.size})
+                  </Button>
+                </div>
+              </div>
+            ))}
         </section>
 
         <section>
@@ -303,24 +459,45 @@ function ManageSheet({
 
         {status !== 'expired' && (
           <section>
-            <SectionTitle>Durée</SectionTitle>
-            {extendOptions.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {extendOptions.map((o) => (
-                  <Button
-                    key={o.label}
-                    variant="outline"
-                    className="h-11 rounded-xl"
-                    disabled={busy}
-                    onClick={() => run(() => extendEvent(event.id, new Date(end + o.ms)))}
-                  >
-                    Prolonger {o.label}
-                  </Button>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Durée maximale atteinte (3 jours).</p>
-            )}
+            <SectionTitle>Heure de fin</SectionTitle>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: '+2 h', ms: 2 * 3600_000 },
+                { label: '+6 h', ms: 6 * 3600_000 },
+              ].map((o) => (
+                <Button
+                  key={o.label}
+                  variant="outline"
+                  className="h-11 rounded-xl"
+                  disabled={busy || end + o.ms - start > MAX_SPAN_MS}
+                  onClick={() => run(() => setEventEnd(event.id, new Date(end + o.ms)))}
+                >
+                  Prolonger {o.label}
+                </Button>
+              ))}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                type="datetime-local"
+                aria-label="Nouvelle heure de fin"
+                value={endInput}
+                onChange={(e) => setEndInput(e.target.value)}
+                className={inputClass}
+              />
+              <Button
+                variant="outline"
+                className="h-11 rounded-xl"
+                disabled={busy || !endChanged || !!newEndError}
+                onClick={() => run(() => setEventEnd(event.id, newEnd))}
+              >
+                Enregistrer
+              </Button>
+            </div>
+            <p className={`mt-1 text-xs ${endChanged && newEndError ? 'text-red-300' : 'text-muted-foreground'}`}>
+              {endChanged && newEndError
+                ? newEndError
+                : 'Plus tôt ou plus tard : le retour en veille suit la nouvelle heure. 3 jours maximum.'}
+            </p>
             <div className="mt-3">
               {confirmStop ? (
                 <div className="space-y-2 rounded-xl border border-red-400/30 bg-red-400/10 p-3">
@@ -355,6 +532,45 @@ function ManageSheet({
             Relancer avec les mêmes bateaux
           </Button>
         )}
+
+        <section className="border-t border-border/50 pt-4">
+          {confirmDelete ? (
+            <div className="space-y-2 rounded-xl border border-red-400/30 bg-red-400/10 p-3">
+              <p className="text-sm">
+                L’entraînement, son lien public et son replay disparaissent.
+                {status === 'active' && ' Les balises repassent en veille tout de suite.'}
+                {status === 'upcoming' && ' Rien ne sera envoyé aux balises.'}
+              </p>
+              <div className="flex gap-2">
+                <Button variant="outline" className="h-11 rounded-xl" onClick={() => setConfirmDelete(false)}>
+                  Annuler
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="h-11 flex-1 rounded-xl"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      await deleteEvent(event.id);
+                      navigate({ name: 'home' });
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : String(e));
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Supprimer définitivement
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="text-sm font-semibold text-red-300 hover:underline" onClick={() => setConfirmDelete(true)}>
+              Supprimer l’entraînement
+            </button>
+          )}
+        </section>
 
         <ErrorNote error={error} />
       </div>

@@ -198,7 +198,7 @@ export function WindLegend({
                 <div className="opacity-80">
                   Modèle, pas une mesure · Open-Meteo
                   {grid &&
-                    ` · chargé à ${new Date(grid.fetchedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+                    ` · chargé à ${new Date(grid.fetchedAt).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' })}`}
                 </div>
               </div>
             )}

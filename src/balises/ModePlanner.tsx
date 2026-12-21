@@ -61,7 +61,7 @@ function toLocalInput(d: Date) {
 }
 
 function fmtTime(d: Date, withDay: boolean) {
-  return d.toLocaleString('fr-FR', withDay ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString('fr-FR', withDay ? { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' } : { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
 }
 
 /** Barre du planning, proportionnelle à la durée. */

@@ -98,7 +98,7 @@ export function PublicEventPage({ token, onBack, actions }: PublicEventPageProps
     return (
       <PublicStatus
         title={event.title}
-        text={`L’entraînement commence ${startsAt.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Les bateaux apparaîtront ici dès le départ.`}
+        text={`L’entraînement commence ${startsAt.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Les bateaux apparaîtront ici dès le départ.`}
       >
         {statusExtras}
       </PublicStatus>

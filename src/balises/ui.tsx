@@ -201,7 +201,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 
 export function formatWhen(d: Date | string): string {
   const date = typeof d === 'string' ? new Date(d) : d;
-  return date.toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 export function beaconLabel(b: { short_number: number | null; serial: string }): string {

@@ -357,7 +357,7 @@ function ManageSheet({
                   {last && last.status === 'applied' && (
                     <div className="mt-1 px-1 text-xs text-emerald-300/90">
                       {modeLabel} reçu par la balise
-                      {last.applied_at && ` à ${new Date(last.applied_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+                      {last.applied_at && ` à ${new Date(last.applied_at).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' })}`}
                     </div>
                   )}
                   {last && last.status === 'scheduled' && (

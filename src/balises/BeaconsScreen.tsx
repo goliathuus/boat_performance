@@ -421,7 +421,7 @@ function BeaconSheet({
           {use ? (
             <a href={`#/e/${use.event.id}`} className="text-primary hover:underline">
               {use.status === 'active'
-                ? `En entraînement : ${use.event.name} (jusqu’à ${effectiveEnd(use.event).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })})`
+                ? `En entraînement : ${use.event.name} (jusqu’à ${effectiveEnd(use.event).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' })})`
                 : `Prévue : ${use.event.name}, ${formatWhen(use.event.starts_at)}`}
             </a>
           ) : (
@@ -645,7 +645,7 @@ function useModes(): TrackingMode[] {
 }
 
 function hhmm(iso: string) {
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
 }
 
 /** Mode actuel de la balise sur la tuile, et le prochain changement programmé. */
@@ -690,7 +690,7 @@ function ModeDetail({ status, modes }: { status: BeaconStatus | undefined; modes
         <div className="text-xs text-muted-foreground">
           Passe en <b className="text-foreground">{next.label}</b> à {hhmm(status.next_mode_at)}
           {new Date(status.next_mode_at).toDateString() !== new Date().toDateString() &&
-            ` le ${new Date(status.next_mode_at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })}`}
+            ` le ${new Date(status.next_mode_at).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric' })}`}
           .
         </div>
       )}

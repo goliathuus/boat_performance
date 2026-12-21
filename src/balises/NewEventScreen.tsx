@@ -34,7 +34,7 @@ type Quick = (typeof QUICK_HOURS)[number];
 const MAX_SPAN_MS = 72 * 3600_000;
 
 function defaultName(d: Date) {
-  return `Entraînement du ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+  return `Entraînement du ${d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' })}`;
 }
 
 /** Valeur pour <input type="datetime-local"> à l'heure locale. */

@@ -1,7 +1,7 @@
 /**
  * Planning du suivi : une suite de créneaux (Ultra High / High / Medium / Low)
  * entre le départ et la fin de l'entraînement, avec les garde-fous
- * (Ultra High + High 6 h, Medium 12 h).
+ * (Ultra High + High 6 h, Medium 24 h).
  *
  * Les créneaux sont gardés en minutes depuis le départ : changer l'heure de
  * départ décale tout le planning.
@@ -252,7 +252,7 @@ export function ModePlanner({
       </button>
 
       <p className="text-xs text-muted-foreground">
-        Garde-fous par entraînement : Ultra High et High 6 h à eux deux, Medium 12 h. Low sans limite. Ultra High ne se choisit qu’ici.
+        Garde-fous par entraînement : Ultra High et High 6 h à eux deux, Medium 24 h. Low sans limite. Ultra High ne se choisit qu’ici.
         Un mode par zone n’est pas possible : la configuration des balises Solustop ne connaît pas les zones.
       </p>
 

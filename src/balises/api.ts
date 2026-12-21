@@ -43,6 +43,8 @@ export interface TrackingMode {
   budget_group: string | null;
   /** Heures au maximum par entraînement pour ce groupe (null = aucune limite). */
   budget_hours: number | null;
+  /** Seulement dans « Personnaliser par créneaux » (Ultra High) : jamais choisi d'office. */
+  planner_only: boolean;
 }
 
 /** Un créneau du planning : il dure jusqu'au début du suivant (ou la fin de l'entraînement). */

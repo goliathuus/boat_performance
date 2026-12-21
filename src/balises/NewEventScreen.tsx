@@ -136,7 +136,9 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
   // Planning ramené à la durée choisie, et garde-fous.
   const spanMin = Math.round(spanMs / 60_000);
   const effectivePlan = periodError ? plan : normalizePlan(plan, spanMin);
-  const custom = effectivePlan.length > 1;
+  // Un mode réservé aux créneaux (Ultra High), même seul, s'affiche en planning.
+  const custom =
+    effectivePlan.length > 1 || !!modes.find((m) => m.code === effectivePlan[0]?.mode)?.planner_only;
   const overBudget = periodError ? [] : planBudget(effectivePlan, startsAt, endsAt, modes).filter((b) => b.over);
   const budgetError = overBudget.length
     ? overBudget.map((b) => `${b.labels} : ${b.limit} h au maximum`).join(' · ') + ' — découpe le planning (Low la nuit par exemple).'
@@ -323,7 +325,7 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
             </button>
           ) : (
             <div className="grid grid-cols-3 gap-2">
-              {modes.map((m) => {
+              {modes.filter((m) => !m.planner_only).map((m) => {
                 const on = effectivePlan[0]?.mode === m.code;
                 return (
                   <div key={m.code} className="relative">

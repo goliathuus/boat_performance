@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useReplayStore } from '@/state/useReplayStore';
 import { RangeSlider } from '@/components/ui/rangeSlider';
 import { Select } from '@/components/ui/select';
-import { formatTime } from '@/lib/time';
+import { PARIS_TZ, formatTime, parisOffsetMs } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
 interface ReplayControlsProps {
@@ -15,7 +15,7 @@ const HOUR = 60 * MINUTE;
 const TICK_STEPS = [5 * MINUTE, 10 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, 24 * HOUR];
 
 /**
- * Graduations de la timeline, alignees sur des heures rondes (UTC, comme
+ * Graduations de la timeline, alignees sur des heures rondes de Paris (comme
  * tous les horaires affiches). Le pas grandit avec la duree pour ne jamais
  * depasser une huitaine de reperes.
  */
@@ -25,12 +25,14 @@ function computeTicks(tMin: number, tMax: number): Array<{ t: number; label: str
   const step = TICK_STEPS.find((s) => span / s <= 8) ?? 24 * HOUR;
   const ticks: Array<{ t: number; label: string }> = [];
   // Pas de repere colle au bord droit : son libelle serait coupe.
-  for (let t = Math.ceil(tMin / step) * step; t <= tMax - span * 0.05; t += step) {
+  // Arrondi sur l'horloge de Paris (minuit de Paris pour les reperes par jour).
+  const off = parisOffsetMs(tMin);
+  for (let t = Math.ceil((tMin + off) / step) * step - off; t <= tMax - span * 0.05; t += step) {
     const d = new Date(t);
     const label =
       step >= 24 * HOUR
-        ? `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`
-        : d.toISOString().slice(11, 16);
+        ? d.toLocaleDateString('fr-FR', { timeZone: PARIS_TZ, day: '2-digit', month: '2-digit' })
+        : formatTime(t).slice(0, 5);
     ticks.push({ t, label });
   }
   return ticks;
@@ -86,7 +88,7 @@ export function ReplayControls({ currentTime, setCurrentTime }: ReplayControlsPr
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    timeZone: 'UTC',
+    timeZone: PARIS_TZ,
   });
 
   const speedSelect = (className: string) => (
@@ -180,7 +182,7 @@ export function ReplayControls({ currentTime, setCurrentTime }: ReplayControlsPr
           <div className="min-w-0 leading-tight tabular-nums">
             <div className="text-xl font-semibold">{formatTime(currentTime)}</div>
             <div className="truncate text-[11px] text-muted-foreground">
-              {currentDate} · UTC · fenêtre dès{' '}
+              {currentDate} · fenêtre dès{' '}
               <span className="font-semibold text-primary">{formatTime(windowStartTime).slice(0, 5)}</span>
             </div>
           </div>
@@ -198,7 +200,7 @@ export function ReplayControls({ currentTime, setCurrentTime }: ReplayControlsPr
         {playButton('h-11 w-11', '')}
         <div className="flex-none leading-tight tabular-nums">
           <div className="text-lg font-semibold">{formatTime(currentTime)}</div>
-          <div className="text-[11px] text-muted-foreground">{currentDate} · UTC</div>
+          <div className="text-[11px] text-muted-foreground">{currentDate}</div>
         </div>
         <div className="min-w-0 flex-1">
           <div className="mb-0.5 flex items-baseline justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">

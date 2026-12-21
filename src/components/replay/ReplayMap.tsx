@@ -789,7 +789,7 @@ const ReplayMapContent = memo(function ReplayMapContent({
           {selectedBoatCrossings.start && (
             <Marker position={[selectedBoatCrossings.start.lat, selectedBoatCrossings.start.lon]}>
               <Tooltip permanent={true} direction="top">
-                <div className="text-xs font-semibold text-green-600">Start</div>
+                <div className="text-xs font-semibold text-green-600">Départ</div>
                 <div className="text-xs">{formatTime(selectedBoatCrossings.start.t)}</div>
               </Tooltip>
             </Marker>
@@ -797,7 +797,7 @@ const ReplayMapContent = memo(function ReplayMapContent({
           {selectedBoatCrossings.finish && (
             <Marker position={[selectedBoatCrossings.finish.lat, selectedBoatCrossings.finish.lon]}>
               <Tooltip permanent={true} direction="top">
-                <div className="text-xs font-semibold text-red-600">Finish</div>
+                <div className="text-xs font-semibold text-red-600">Arrivée</div>
                 <div className="text-xs">{formatTime(selectedBoatCrossings.finish.t)}</div>
               </Tooltip>
             </Marker>

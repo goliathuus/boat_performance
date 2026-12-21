@@ -21,30 +21,3 @@ export function downloadCSV(csvContent: string, filename: string): void {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
-
-/**
- * Generate a filename for CSV export
- */
-export function generateCSVFilename(sessionName?: string, isMultiSession = false): string {
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
-  
-  if (isMultiSession) {
-    return `boat_tracker_export_${timestamp}.csv`;
-  }
-  
-  if (sessionName) {
-    // Sanitize session name for filename
-    const sanitizedName = sessionName.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-    return `session_${sanitizedName}_${timestamp}.csv`;
-  }
-  
-  return `boat_tracker_export_${timestamp}.csv`;
-}
-
-
-
-
-
-
-
-

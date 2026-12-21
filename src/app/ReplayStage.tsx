@@ -185,6 +185,8 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
         {openWidgets.has('boatList') && (
           <div className="absolute inset-y-0 right-0 z-[1000] max-w-full">
             <BoatListPanel
+              exportTitle={title}
+              exportStartsAt={startsAt}
               currentTime={clock.currentTime}
               onCenterBoat={(sessionId) => {
                 if (centerOnBoatRef.current) {

@@ -1,8 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { useReplayStore } from '@/state/useReplayStore';
 import type { TrackPoint } from '@/domain/types';
-import { exportSessionsToCSV } from '@/lib/csv-export';
-import { downloadCSV, generateCSVFilename } from '@/lib/csv-download';
+import { downloadReplayCsv } from '@/lib/replay-csv';
 import { Button } from '@/components/ui/button';
 import { calculateAverageSOGAndCOG } from '@/domain/tracks';
 
@@ -43,12 +42,15 @@ function findLastPointWithSOG(points: TrackPoint[], currentTime: number): TrackP
 type SortMode = 'speed' | 'avgSpeed' | 'selection';
 
 interface BoatListPanelProps {
+  /** Nom et début de l'entraînement, pour le fichier CSV téléchargé. */
+  exportTitle?: string;
+  exportStartsAt?: string | null;
   sortMode?: SortMode;
   currentTime: number;
   onCenterBoat?: (sessionId: string) => void;
 }
 
-export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoat }: BoatListPanelProps) {
+export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoat, exportTitle = 'entrainement', exportStartsAt = null }: BoatListPanelProps) {
   const sessions = useReplayStore((state) => state.sessions);
   const selectedSessionIds = useReplayStore((state) => state.selectedSessionIds);
   const hiddenSessionIds = useReplayStore((state) => state.hiddenSessionIds);
@@ -56,7 +58,6 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
   const focusSessionId = useReplayStore((state) => state.focusSessionId);
   const setFocusSession = useReplayStore((state) => state.setFocusSession);
   const windowStartTime = useReplayStore((state) => state.windowStartTime);
-  const [isExporting, setIsExporting] = useState(false);
   const [localSortMode, setLocalSortMode] = useState<SortMode>(propSortMode ?? 'speed');
   
   // Sync local state with prop if prop changes
@@ -150,24 +151,6 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
     return boatsWithSpeed;
   }, [boatsWithSpeed, sortMode]);
 
-  const handleExportAll = async () => {
-    if (selectedSessionIds.length === 0) {
-      alert('No sessions selected for export');
-      return;
-    }
-
-    setIsExporting(true);
-    try {
-      const csvContent = exportSessionsToCSV(selectedSessionIds, sessions);
-      const filename = generateCSVFilename(undefined, selectedSessionIds.length > 1);
-      downloadCSV(csvContent, filename);
-    } catch (err) {
-      console.error('Error exporting sessions:', err);
-      alert(err instanceof Error ? err.message : 'Failed to export sessions');
-    } finally {
-      setIsExporting(false);
-    }
-  };
 
   return (
     <div className="h-full">
@@ -182,18 +165,18 @@ export function BoatListPanel({ sortMode: propSortMode, currentTime, onCenterBoa
             <h2 className="text-lg font-semibold">Classement</h2>
             <div className="flex items-center gap-2">
               <div className="text-xs text-muted-foreground">
-                {sortedBoats.length} boat{sortedBoats.length !== 1 ? 's' : ''}
+                {sortedBoats.length} bateau{sortedBoats.length > 1 ? 'x' : ''}
               </div>
               {selectedSessionIds.length > 0 && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={handleExportAll}
-                  disabled={isExporting}
+                  onClick={() => downloadReplayCsv(exportTitle, exportStartsAt)}
                   className="h-7 px-2 text-xs"
-                  title="Export all sessions to CSV"
+                  title="Télécharger les traces (CSV)"
+                  aria-label="Télécharger les traces en CSV"
                 >
-                  {isExporting ? '...' : '📥'}
+                  CSV
                 </Button>
               )}
             </div>

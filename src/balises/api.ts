@@ -315,56 +315,51 @@ export async function getPublicEvent(token: string): Promise<PublicEvent | null>
   return (data as PublicEvent | null) ?? null;
 }
 
-interface PointRow {
-  event_beacon_id: string;
-  ts: string;
-  lat: number;
-  lon: number;
-  speed_kmh: number | null;
-  course: number | null;
+/** Une ligne par bateau, ses points en tableau compact [t_ms, lat, lon, vitesse, cap]. */
+interface TrackRow {
+  id: string;
+  points: Array<[number, number, number, number | null, number | null]>;
 }
 
-/** Points groupés par participation (id = event_beacon_id). */
+function toTrackPoints(rows: TrackRow[], speedFactor: number): Map<string, TrackPoint[]> {
+  const out = new Map<string, TrackPoint[]>();
+  for (const row of rows) {
+    out.set(
+      row.id,
+      (row.points ?? []).map(([t, lat, lon, speed, course]) => {
+        const point: TrackPoint = { t, lat, lon };
+        if (speed != null) point.sog = speed * speedFactor;
+        if (course != null) point.cog = course;
+        return point;
+      })
+    );
+  }
+  return out;
+}
+
+/** Points des balises lus chez Soluweb, groupés par participation (id = event_beacon_id). */
 export async function getPublicEventPoints(token: string, since?: Date): Promise<Map<string, TrackPoint[]>> {
-  const { data, error } = await supabase.rpc('public_get_event_points', {
+  const { data, error } = await supabase.rpc('public_get_event_tracks', {
     p_token: token,
     p_since: since ? since.toISOString() : null,
   });
   if (error) fail('Lecture des positions', error);
-  const byBeacon = new Map<string, TrackPoint[]>();
-  for (const row of (data ?? []) as PointRow[]) {
-    const point: TrackPoint = { t: new Date(row.ts).getTime(), lat: row.lat, lon: row.lon };
-    if (row.speed_kmh != null) point.sog = row.speed_kmh / 1.852;
-    if (row.course != null) point.cog = row.course;
-    const list = byBeacon.get(row.event_beacon_id);
-    if (list) list.push(point);
-    else byBeacon.set(row.event_beacon_id, [point]);
-  }
-  return byBeacon;
+  const rows = ((data ?? []) as Array<{ event_beacon_id: string; points: TrackRow['points'] }>).map((r) => ({
+    id: r.event_beacon_id,
+    points: r.points,
+  }));
+  return toTrackPoints(rows, 1 / 1.852); // km/h → nœuds
 }
 
-interface ImportedRow {
-  track_id: string;
-  ts: string;
-  lat: number;
-  lon: number;
-  speed: number | null;
-  heading: number | null;
-}
-
+/** Traces importées par fichier (vitesse déjà en nœuds). */
 export async function getPublicImportedPoints(token: string): Promise<Map<string, TrackPoint[]>> {
-  const { data, error } = await supabase.rpc('public_get_imported_points', { p_token: token });
+  const { data, error } = await supabase.rpc('public_get_imported_tracks', { p_token: token });
   if (error) fail('Lecture des traces importées', error);
-  const byTrack = new Map<string, TrackPoint[]>();
-  for (const row of (data ?? []) as ImportedRow[]) {
-    const point: TrackPoint = { t: new Date(row.ts).getTime(), lat: row.lat, lon: row.lon };
-    if (row.speed != null) point.sog = row.speed;
-    if (row.heading != null) point.cog = row.heading;
-    const list = byTrack.get(row.track_id);
-    if (list) list.push(point);
-    else byTrack.set(row.track_id, [point]);
-  }
-  return byTrack;
+  const rows = ((data ?? []) as Array<{ track_id: string; points: TrackRow['points'] }>).map((r) => ({
+    id: r.track_id,
+    points: r.points,
+  }));
+  return toTrackPoints(rows, 1);
 }
 
 export function publicEventUrl(token: string): string {

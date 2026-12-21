@@ -68,34 +68,38 @@ export function HomeScreen({ profile }: { profile: Profile }) {
     const owner = owners.get(e.owner_id);
     return (
       <li key={e.id}>
-        <Card className="overflow-hidden p-0 transition-colors hover:border-primary/50 sm:p-0">
-          <a href={`#/e/${e.id}`} className="block p-4 pb-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="truncate font-semibold">{e.name}</div>
-                <div className="mt-0.5 text-sm text-muted-foreground">
-                  {formatWhen(e.starts_at)} → {formatWhen(effectiveEnd(e))}
-                </div>
-                {isAdmin && owner && owner.id !== profile.id && (
-                  <div className="mt-0.5 text-xs text-muted-foreground">{owner.club_name || owner.email}</div>
-                )}
-              </div>
-              <StatusPill status={eventStatus(e)} />
+        <Card className="flex items-center gap-3 p-0 transition-colors hover:border-primary/50 sm:p-0">
+          <a href={`#/e/${e.id}`} className="block min-w-0 flex-1 py-3.5 pl-4">
+            <div className="flex items-center gap-2">
+              <span
+                title={eventStatus(e) === 'active' ? 'En cours' : eventStatus(e) === 'upcoming' ? 'À venir' : 'Terminé'}
+                className={`h-2 w-2 flex-none rounded-full sm:hidden ${eventStatus(e) === 'active' ? 'bg-emerald-400' : eventStatus(e) === 'upcoming' ? 'bg-sky-400' : 'bg-foreground/30'}`}
+              />
+              <span className="truncate font-semibold">{e.name}</span>
+              <span className="hidden flex-none sm:inline-flex">
+                <StatusPill status={eventStatus(e)} />
+              </span>
+            </div>
+            <div className="mt-0.5 truncate text-sm text-muted-foreground">
+              {formatWhen(e.starts_at)} → {formatWhen(effectiveEnd(e))}
+              {isAdmin && owner && owner.id !== profile.id && <> · {owner.club_name || owner.email}</>}
             </div>
             {names.length > 0 && (
-              <div className="mt-2 truncate text-sm">
+              <div className="mt-0.5 truncate text-sm">
                 {names.length} {names.length > 1 ? 'bateaux' : 'bateau'} · <span className="text-muted-foreground">{names.join(', ')}</span>
               </div>
             )}
           </a>
-          <div className="flex flex-wrap items-center gap-2 border-t border-border/50 px-4 py-2.5">
-            <a href={`#/e/${e.id}`} className={actionClass}>
-              {eventStatus(e) === 'expired' ? 'Voir le replay' : 'Ouvrir la carte'}
+          <div className="flex flex-none items-center gap-1.5 pr-3">
+            <a href={`#/e/${e.id}`} className={actionClass} title={eventStatus(e) === 'expired' ? 'Voir le replay' : 'Ouvrir la carte'}>
+              <Icon d={eventStatus(e) === 'expired' ? ICON_PLAY : ICON_MAP} />
+              <span className="hidden md:inline">{eventStatus(e) === 'expired' ? 'Replay' : 'Carte'}</span>
             </a>
             <CopyLinkButton url={publicEventUrl(e.share_token)} />
             {eventStatus(e) === 'expired' && (
-              <a href={`#/nouveau?depuis=${e.id}`} className={actionClass}>
-                Relancer avec les mêmes bateaux
+              <a href={`#/nouveau?depuis=${e.id}`} className={actionClass} title="Relancer avec les mêmes bateaux">
+                <Icon d={ICON_REPLAY} />
+                <span className="hidden md:inline">Relancer</span>
               </a>
             )}
           </div>
@@ -142,7 +146,23 @@ export function HomeScreen({ profile }: { profile: Profile }) {
 }
 
 const actionClass =
-  'inline-flex h-9 items-center gap-1.5 rounded-full border border-input px-3 text-xs font-semibold text-foreground/90 transition-colors hover:border-primary/60 hover:bg-primary/10';
+  'inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-input px-2.5 text-xs font-semibold text-foreground/90 transition-colors hover:border-primary/60 hover:bg-primary/10';
+
+const ICON_MAP = ['M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z', 'M9 4v14', 'M15 6v14'];
+const ICON_PLAY = ['M7 5v14l11-7z'];
+const ICON_REPLAY = ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5'];
+const ICON_LINK = ['M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1', 'M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1'];
+const ICON_CHECK = ['M5 12l5 5 9-10'];
+
+function Icon({ d }: { d: string[] }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 flex-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {d.map((x) => (
+        <path key={x} d={x} />
+      ))}
+    </svg>
+  );
+}
 
 /** Copie le lien public (direct puis replay, sans compte) dans le presse-papiers. */
 function CopyLinkButton({ url }: { url: string }) {
@@ -161,20 +181,12 @@ function CopyLinkButton({ url }: { url: string }) {
     <button
       type="button"
       onClick={copy}
-      title={url}
+      title={copied ? 'Lien copié' : 'Copier le lien public'}
+      aria-label="Copier le lien public"
       className={`${actionClass} ${copied ? 'border-emerald-400/60 text-emerald-300' : ''}`}
     >
-      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        {copied ? (
-          <path d="M5 12l5 5 9-10" />
-        ) : (
-          <>
-            <path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
-            <path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
-          </>
-        )}
-      </svg>
-      {copied ? 'Lien copié' : 'Copier le lien public'}
+      <Icon d={copied ? ICON_CHECK : ICON_LINK} />
+      <span className="hidden md:inline">{copied ? 'Copié' : 'Lien public'}</span>
     </button>
   );
 }

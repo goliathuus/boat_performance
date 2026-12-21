@@ -9,6 +9,7 @@ import {
   listEventBeacons,
   listEvents,
   listProfiles,
+  publicEventUrl,
   type EventBeaconRow,
   type EventRow,
   type Profile,
@@ -88,13 +89,14 @@ export function HomeScreen({ profile }: { profile: Profile }) {
             )}
           </Card>
         </a>
-        {eventStatus(e) === 'expired' && (
-          <div className="mt-1 flex justify-end">
-            <a href={`#/nouveau?depuis=${e.id}`} className="px-2 text-xs font-semibold text-primary hover:underline">
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <CopyLinkButton url={publicEventUrl(e.share_token)} />
+          {eventStatus(e) === 'expired' && (
+            <a href={`#/nouveau?depuis=${e.id}`} className="px-2 py-1.5 text-xs font-semibold text-primary hover:underline">
               Relancer avec les mêmes bateaux
             </a>
-          </div>
-        )}
+          )}
+        </div>
       </li>
     );
   };
@@ -133,5 +135,40 @@ export function HomeScreen({ profile }: { profile: Profile }) {
         </>
       )}
     </>
+  );
+}
+
+/** Copie le lien public (direct puis replay, sans compte) dans le presse-papiers. */
+function CopyLinkButton({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      window.prompt('Lien public à copier :', url);
+      return;
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title={url}
+      className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors hover:bg-foreground/10 ${copied ? 'text-emerald-300' : 'text-primary'}`}
+    >
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {copied ? (
+          <path d="M5 12l5 5 9-10" />
+        ) : (
+          <>
+            <path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
+            <path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
+          </>
+        )}
+      </svg>
+      {copied ? 'Lien copié' : 'Copier le lien public'}
+    </button>
   );
 }

@@ -142,14 +142,6 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
     ? overBudget.map((b) => `${b.labels} : ${b.limit} h au maximum`).join(' · ') + ' — découpe le planning (Low la nuit par exemple).'
     : null;
 
-  // Nom affiché la dernière fois pour chaque balise (participations triées, plus récentes d'abord).
-  const lastName = useMemo(() => {
-    const m = new Map<string, string>();
-    participations.forEach((p) => {
-      if (!m.has(p.beacon_id)) m.set(p.beacon_id, p.display_name);
-    });
-    return m;
-  }, [participations]);
 
   // Balises déjà prises par un autre entraînement sur la période choisie.
   const startMs = startsAt.getTime();
@@ -187,7 +179,8 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
     setPicked((prev) => {
       const next = new Map(prev);
       if (next.has(b.id)) next.delete(b.id);
-      else next.set(b.id, lastName.get(b.id) ?? '');
+      // Nom par défaut : « Balise N » (champ vide, le nom de la balise sert si rien n'est saisi).
+      else next.set(b.id, '');
       return next;
     });
   };
@@ -405,14 +398,14 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
                           <Battery value={live.status.get(b.id)?.battery} />
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {taken ? `Prise par « ${taken.name} »` : b.short_number != null ? b.serial : lastName.get(b.id) ?? ''}
+                          {taken ? `Prise par « ${taken.name} »` : b.short_number != null ? b.serial : ''}
                         </span>
                       </span>
                     </button>
                     {on && (
                       <input
                         aria-label={`Nom du bateau pour ${beaconLabel(b)}`}
-                        placeholder="Nom du bateau ou du coureur"
+                        placeholder={`${beaconLabel(b)} (ou nom du bateau, du coureur)`}
                         value={picked.get(b.id) ?? ''}
                         onChange={(e) => {
                           const v = e.target.value;

@@ -241,10 +241,6 @@ function ManageSheet({
       })
       .map((p) => p.beacon_id)
   );
-  const lastName = new Map<string, string>();
-  allParts.forEach((p) => {
-    if (!lastName.has(p.beacon_id)) lastName.set(p.beacon_id, p.display_name);
-  });
   const freeBeacons = [...beacons.values()]
     .filter((b) => !b.removed_at && b.owner_id === event.owner_id && !inEvent.has(b.id) && !busyBeacons.has(b.id))
     .sort((a, b) => (a.short_number ?? 9999) - (b.short_number ?? 9999));
@@ -403,7 +399,7 @@ function ManageSheet({
                             setAdding((prev) => {
                               const next = new Map(prev ?? []);
                               if (next.has(b.id)) next.delete(b.id);
-                              else next.set(b.id, lastName.get(b.id) ?? '');
+                              else next.set(b.id, ''); // « Balise N » si rien n'est saisi
                               return next;
                             })
                           }
@@ -419,7 +415,7 @@ function ManageSheet({
                         {on && (
                           <input
                             aria-label={`Nom du bateau pour ${beaconLabel(b)}`}
-                            placeholder="Nom du bateau"
+                            placeholder={beaconLabel(b)}
                             value={adding.get(b.id) ?? ''}
                             onChange={(e) => {
                               const v = e.target.value;

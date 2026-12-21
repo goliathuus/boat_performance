@@ -185,12 +185,15 @@ function ManageSheet({
     };
   }, [open, event]);
 
-  // Dernière commande de mode (hors Veille) par balise : a-t-elle échoué ?
-  const failedConfig = useMemo(() => {
+  // Par balise : le dernier envoi déjà dû (reçu, en attente ou en échec).
+  // Un échec suivi d'un renvoi réussi pour la même heure ne compte plus.
+  const lastConfig = useMemo(() => {
     const m = new Map<string, ConfigCommand>();
-    commands.forEach((c) => {
-      if (c.status === 'failed') m.set(c.beacon_id, c);
-    });
+    const now = Date.now();
+    [...commands]
+      .filter((c) => c.status !== 'cancelled' && new Date(c.apply_at).getTime() <= now + 60_000)
+      .sort((a, b) => a.apply_at.localeCompare(b.apply_at) || a.created_at.localeCompare(b.created_at))
+      .forEach((c) => m.set(c.beacon_id, c));
     return m;
   }, [commands]);
 
@@ -297,7 +300,9 @@ function ManageSheet({
             {parts.map((p) => {
               const b = beacons.get(p.beacon_id);
               const hasPoints = (sessions.get(p.id)?.points.length ?? 0) > 0;
-              const failed = failedConfig.get(p.beacon_id);
+              const last = lastConfig.get(p.beacon_id);
+              const failed = last?.status === 'failed' ? last : undefined;
+              const modeLabel = last ? (modes.find((m) => m.code === last.mode_code)?.label ?? last.mode_code) : '';
               return (
                 <li key={p.id} className="rounded-xl border border-input p-2.5">
                   <div className="flex items-center gap-2">
@@ -347,6 +352,17 @@ function ManageSheet({
                           Retirer {p.display_name}
                         </Button>
                       </div>
+                    </div>
+                  )}
+                  {last && last.status === 'applied' && (
+                    <div className="mt-1 px-1 text-xs text-emerald-300/90">
+                      {modeLabel} reçu par la balise
+                      {last.applied_at && ` à ${new Date(last.applied_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+                    </div>
+                  )}
+                  {last && last.status === 'scheduled' && (
+                    <div className="mt-1 px-1 text-xs text-amber-200">
+                      {modeLabel} envoyé, pas encore reçu : la balise le prendra à son prochain contact (en veille, dès qu’elle bouge).
                     </div>
                   )}
                   {failed && (

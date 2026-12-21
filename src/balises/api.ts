@@ -128,7 +128,9 @@ export interface ConfigCommand {
   beacon_id: string;
   mode_code: string;
   apply_at: string;
-  status: 'pending' | 'scheduled' | 'failed' | 'cancelled';
+  status: 'pending' | 'scheduled' | 'applied' | 'failed' | 'cancelled';
+  /** Heure à laquelle Solustop a transmis la config à la balise. */
+  applied_at: string | null;
   response: Record<string, unknown> | null;
   created_at: string;
 }
@@ -208,6 +210,8 @@ export async function listEventBeacons(eventIds?: string[]): Promise<EventBeacon
 }
 
 export async function listConfigCommands(eventId: string): Promise<ConfigCommand[]> {
+  // Fait d'abord suivre l'historique Solustop (reçu ou pas) ; sans bloquer si Solustop ne répond pas.
+  await supabase.rpc('refresh_config_commands', { p_event_id: eventId });
   const { data, error } = await supabase
     .from('config_commands')
     .select('*')

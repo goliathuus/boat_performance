@@ -109,7 +109,7 @@ export function BalisesApp() {
       current={route.name === 'new' ? 'home' : route.name}
       items={[
         { route: { name: 'home' }, label: 'Entraînements' },
-        { route: { name: 'beacons' }, label: isAdmin ? 'Parc' : 'Mes balises' },
+        { route: { name: 'beacons' }, label: isAdmin ? 'Flotte' : 'Mes balises' },
         ...(isAdmin ? [{ route: { name: 'accounts' } as Route, label: 'Comptes' }] : []),
       ]}
     />
@@ -134,7 +134,7 @@ export function BalisesApp() {
   }
   if (route.name === 'beacons') {
     return (
-      <Screen title={isAdmin ? 'Parc de balises' : 'Mes balises'} subtitle={subtitle} actions={logout} tabs={tabs}>
+      <Screen title={isAdmin ? 'Flotte de balises' : 'Mes balises'} subtitle={subtitle} actions={logout} tabs={tabs}>
         <BeaconsScreen profile={profile} />
       </Screen>
     );

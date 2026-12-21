@@ -23,6 +23,7 @@ import {
   type TrackingMode,
 } from './api';
 import { Card, Choice, ErrorNote, Field, SectionTitle, beaconLabel, inputClass, navigate } from './ui';
+import { Battery, useBeaconsStatus } from './beaconVisuals';
 
 type Duration = '6h' | '1d' | '2d' | '3d';
 const DURATION_MS: Record<Duration, number> = {
@@ -66,6 +67,7 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
   const [modeCode, setModeCode] = useState('');
   const [picked, setPicked] = useState<Map<string, string>>(new Map()); // beacon_id → nom affiché
   const [busy, setBusy] = useState(false);
+  const live = useBeaconsStatus();
 
   useEffect(() => {
     let cancelled = false;
@@ -301,7 +303,10 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
                         {on ? '✓' : ''}
                       </span>
                       <span className="min-w-0">
-                        <span className="block font-semibold">{beaconLabel(b)}</span>
+                        <span className="flex items-center gap-2.5">
+                          <span className="font-semibold">{beaconLabel(b)}</span>
+                          <Battery value={live.status.get(b.id)?.battery} />
+                        </span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {taken ? `Prise par « ${taken.name} »` : b.short_number != null ? b.serial : lastName.get(b.id) ?? ''}
                         </span>

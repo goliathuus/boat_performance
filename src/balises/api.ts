@@ -196,6 +196,23 @@ export async function renameEventBeacon(eventBeaconId: string, displayName: stri
   if (error) fail('Renommage', error);
 }
 
+export interface BeaconStatus {
+  beacon_id: string;
+  battery: number | null;
+  battery_at: string | null;
+  last_contact: string | null;
+  last_fix_at: string | null;
+  lat: number | null;
+  lon: number | null;
+}
+
+/** Batterie et dernier contact des balises visibles, lus en direct chez Solustop. */
+export async function getBeaconsStatus(): Promise<Map<string, BeaconStatus>> {
+  const { data, error } = await supabase.rpc('get_beacons_status');
+  if (error) fail('Lecture de l’état des balises', error);
+  return new Map(((data ?? []) as BeaconStatus[]).map((s) => [s.beacon_id, s]));
+}
+
 // ---------------------------------------------------------------------------
 // Admin
 // ---------------------------------------------------------------------------

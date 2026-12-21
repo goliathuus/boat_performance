@@ -97,10 +97,13 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
             ←
           </button>
         )}
-        <div className="glass flex h-10 min-w-0 items-center gap-2.5 rounded-full border py-1 pl-1.5 pr-4">
-          <BrandMark className="h-7 w-7 rounded-full" />
+        {/* Téléphone : le titre prend toute la place libre, sans logo. */}
+        <div className="glass flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border py-1 pl-4 pr-4 sm:flex-none sm:pl-1.5">
+          <BrandMark className="hidden h-7 w-7 flex-none rounded-full sm:block" />
           <div className="min-w-0 leading-tight">
-            <div className="truncate text-sm font-semibold">{title}</div>
+            <div className="truncate text-sm font-semibold" title={title}>
+              {title}
+            </div>
             {startsAt && (
               <div className="hidden truncate text-[11px] text-muted-foreground tabular-nums sm:block">
                 {formatDateRange(startsAt, endsAt ?? null)}
@@ -109,13 +112,18 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
           </div>
         </div>
         {live && (
-          <span className="glass flex h-10 flex-none items-center gap-2 rounded-full border px-3.5 text-sm font-semibold text-emerald-300">
+          <span
+            title="En direct"
+            className="glass flex h-10 flex-none items-center gap-2 rounded-full border px-3.5 text-sm font-semibold text-emerald-300"
+          >
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-            Direct
+            {/* Téléphone : le point seul. */}
+            <span className="hidden sm:inline">Direct</span>
           </span>
         )}
-        <DownloadCsvButton title={title} startsAt={startsAt} />
-        <FullscreenButton className="glass h-10 w-10 flex-none rounded-full" />
+        {/* Téléphone : ni téléchargement ni plein écran, le titre manquait de place. */}
+        <DownloadCsvButton title={title} startsAt={startsAt} className="hidden sm:grid" />
+        <FullscreenButton className="glass hidden h-10 w-10 flex-none rounded-full sm:inline-flex" />
         {actions}
       </div>
 
@@ -216,14 +224,14 @@ export function ReplayStage({ title, startsAt, endsAt, live = false, onBack, act
 }
 
 /** Télécharge les traces affichées, au format que l'import CSV relit. */
-function DownloadCsvButton({ title, startsAt }: { title: string; startsAt: string | null }) {
+function DownloadCsvButton({ title, startsAt, className = '' }: { title: string; startsAt: string | null; className?: string }) {
   return (
     <button
       type="button"
       onClick={() => downloadReplayCsv(title, startsAt)}
       title="Télécharger les traces (CSV)"
       aria-label="Télécharger les traces en CSV"
-      className="glass grid h-10 w-10 flex-none place-items-center rounded-full border"
+      className={`glass h-10 w-10 flex-none place-items-center rounded-full border ${className}`}
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 4v11" />

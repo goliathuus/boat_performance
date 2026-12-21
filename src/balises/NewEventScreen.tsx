@@ -25,13 +25,10 @@ import {
 import { Card, Choice, ErrorNote, Field, SectionTitle, beaconLabel, inputClass, navigate } from './ui';
 import { Battery, useBeaconsStatus } from './beaconVisuals';
 
-type Duration = '6h' | '1d' | '2d' | '3d';
-const DURATION_MS: Record<Duration, number> = {
-  '6h': 6 * 3600_000,
-  '1d': 24 * 3600_000,
-  '2d': 48 * 3600_000,
-  '3d': 72 * 3600_000,
-};
+/** Durées rapides (en heures) : elles remplissent l'heure de fin. */
+const QUICK_HOURS = [6, 12] as const;
+type Quick = (typeof QUICK_HOURS)[number];
+const MAX_SPAN_MS = 72 * 3600_000;
 
 function defaultName(d: Date) {
   return `Entraînement du ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}`;
@@ -63,7 +60,9 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
   const [name, setName] = useState(defaultName(new Date()));
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [laterAt, setLaterAt] = useState(toLocalInput(nextRoundHour()));
-  const [duration, setDuration] = useState<Duration>('6h');
+  // Durée rapide choisie (la fin suit le départ), ou null si la fin a été saisie à la main.
+  const [quick, setQuick] = useState<Quick | null>(6);
+  const [endAt, setEndAt] = useState('');
   const [modeCode, setModeCode] = useState('');
   const [picked, setPicked] = useState<Map<string, string>>(new Map()); // beacon_id → nom affiché
   const [busy, setBusy] = useState(false);
@@ -94,10 +93,9 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
           const fromParts = parts.filter((p) => p.event_id === source.id);
           setPicked(new Map(fromParts.map((p) => [p.beacon_id, p.display_name])));
           const span = new Date(source.ends_at).getTime() - new Date(source.starts_at).getTime();
-          const best = (Object.keys(DURATION_MS) as Duration[]).reduce((a, b) =>
-            Math.abs(DURATION_MS[b] - span) < Math.abs(DURATION_MS[a] - span) ? b : a
-          );
-          setDuration(best);
+          const q = QUICK_HOURS.find((h) => Math.abs(h * 3600_000 - span) < 60_000) ?? null;
+          setQuick(q);
+          if (q === null) setEndAt(toLocalInput(new Date(Date.now() + span)));
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e));
@@ -111,7 +109,15 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
   }, [isAdmin, from]);
 
   const startsAt = when === 'now' ? new Date() : new Date(laterAt);
-  const endsAt = new Date(startsAt.getTime() + DURATION_MS[duration]);
+  const endsAt = quick !== null ? new Date(startsAt.getTime() + quick * 3600_000) : new Date(endAt);
+  const spanMs = endsAt.getTime() - startsAt.getTime();
+  const periodError = Number.isNaN(spanMs)
+    ? 'Indique l’heure de départ et l’heure de fin.'
+    : spanMs <= 0
+      ? 'La fin doit être après le départ.'
+      : spanMs > MAX_SPAN_MS
+        ? 'Un entraînement dure 3 jours au maximum.'
+        : null;
 
   // Nom affiché la dernière fois pour chaque balise (participations triées, plus récentes d'abord).
   const lastName = useMemo(() => {
@@ -169,8 +175,8 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
       setError('Choisis au moins une balise.');
       return;
     }
-    if (when === 'later' && Number.isNaN(startsAt.getTime())) {
-      setError('Indique l’heure de départ.');
+    if (periodError) {
+      setError(periodError);
       return;
     }
     setBusy(true);
@@ -235,20 +241,38 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
           )}
         </div>
         <div className="space-y-2">
-          <span className="text-sm font-medium">Durée</span>
-          <Choice
-            value={duration}
-            onChange={setDuration}
-            options={[
-              { value: '6h', label: '6 h' },
-              { value: '1d', label: '1 jour' },
-              { value: '2d', label: '2 jours' },
-              { value: '3d', label: '3 jours' },
-            ]}
+          <span className="text-sm font-medium">Fin</span>
+          <div className="grid grid-cols-2 gap-2">
+            {QUICK_HOURS.map((h) => (
+              <button
+                key={h}
+                type="button"
+                aria-pressed={quick === h}
+                onClick={() => setQuick(h)}
+                className={cn(
+                  'h-14 rounded-2xl border text-lg font-semibold transition-colors',
+                  quick === h
+                    ? 'border-primary bg-primary/15 text-foreground'
+                    : 'border-input bg-background/40 text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {h} h
+              </button>
+            ))}
+          </div>
+          <input
+            type="datetime-local"
+            aria-label="Heure de fin"
+            value={Number.isNaN(endsAt.getTime()) ? endAt : toLocalInput(endsAt)}
+            onChange={(e) => {
+              setEndAt(e.target.value);
+              setQuick(null);
+            }}
+            className={inputClass}
           />
-          <p className="text-xs text-muted-foreground">
-            Fin {endsAt.toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}. Tu pourras arrêter
-            plus tôt ou prolonger.
+          <p className={cn('text-xs', periodError ? 'text-red-300' : 'text-muted-foreground')}>
+            {periodError ??
+              `Durée ${Math.floor(spanMs / 3600_000)} h${String(Math.round((spanMs % 3600_000) / 60_000)).padStart(2, '0')} · 3 jours maximum. Tu pourras arrêter plus tôt ou prolonger.`}
           </p>
         </div>
         <div className="space-y-2">
@@ -338,7 +362,7 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
         <Button variant="outline" size="lg" className="h-14 rounded-2xl" onClick={() => navigate({ name: 'home' })}>
           Annuler
         </Button>
-        <Button size="lg" className="h-14 flex-1 rounded-2xl text-base" disabled={busy || picked.size === 0} onClick={launch}>
+        <Button size="lg" className="h-14 flex-1 rounded-2xl text-base" disabled={busy || picked.size === 0 || !!periodError} onClick={launch}>
           {busy ? 'Lancement…' : when === 'now' ? `Lancer (${picked.size})` : `Programmer (${picked.size})`}
         </Button>
       </div>

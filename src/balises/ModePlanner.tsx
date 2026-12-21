@@ -20,6 +20,7 @@ export const MODE_COLORS: Record<string, string> = {
   course: 'bg-orange-500',
   entrainement: 'bg-sky-500',
   low: 'bg-slate-500',
+  veille: 'bg-indigo-400',
 };
 
 export function modeColor(code: string) {

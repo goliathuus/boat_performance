@@ -270,6 +270,13 @@ export interface BeaconStatus {
   last_fix_at: string | null;
   lat: number | null;
   lon: number | null;
+  /** Nom de la config active chez Solustop. */
+  config_name: string | null;
+  /** Notre mode correspondant (null si la config a été posée hors de l'app). */
+  mode_code: string | null;
+  /** Prochain changement de mode programmé par l'app. */
+  next_mode_code: string | null;
+  next_mode_at: string | null;
 }
 
 /** Batterie et dernier contact des balises visibles, lus en direct chez Solustop. */

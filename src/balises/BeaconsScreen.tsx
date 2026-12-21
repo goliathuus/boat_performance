@@ -14,6 +14,7 @@ import {
   listBeacons,
   listEventBeacons,
   listEvents,
+  listModes,
   listProfiles,
   listSolustopAccounts,
   listSolustopBeacons,
@@ -25,8 +26,11 @@ import {
   type Profile,
   type SolustopAccount,
   type SolustopBeacon,
+  type TrackingMode,
 } from './api';
 import { Battery, ago, batteryTone, isOnline, useBeaconsStatus } from './beaconVisuals';
+import { modeColor } from './ModePlanner';
+import { ModeInfoButton } from './ModeInfo';
 import { Card, ErrorNote, Sheet, beaconLabel, formatWhen, inputClass, navigate } from './ui';
 
 type Use = { event: EventRow; status: 'active' | 'upcoming' };
@@ -99,6 +103,7 @@ export function BeaconsScreen({ profile }: { profile: Profile }) {
   const isAdmin = profile.role === 'admin';
   const fleet = useFleet(isAdmin);
   const live = useBeaconsStatus();
+  const modes = useModes();
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [ownerFilter, setOwnerFilter] = useState<string>('all');
@@ -193,6 +198,7 @@ export function BeaconsScreen({ profile }: { profile: Profile }) {
                 beacon={b}
                 status={live.status.get(b.id)}
                 use={fleet.usage.get(b.id)}
+                modes={modes}
                 owner={isAdmin && ownerFilter === 'all' ? ownerName(b.owner_id) : null}
                 onClick={() => setSelected(b.id)}
               />
@@ -212,6 +218,7 @@ export function BeaconsScreen({ profile }: { profile: Profile }) {
           beacon={selectedBeacon}
           status={live.status.get(selectedBeacon.id)}
           use={fleet.usage.get(selectedBeacon.id)}
+          modes={modes}
           lastName={fleet.lastName.get(selectedBeacon.id)}
           isAdmin={isAdmin}
           profiles={fleet.profiles}
@@ -277,12 +284,14 @@ function BeaconTile({
   beacon,
   status,
   use,
+  modes,
   owner,
   onClick,
 }: {
   beacon: Beacon;
   status: BeaconStatus | undefined;
   use: Use | undefined;
+  modes: TrackingMode[];
   owner: string | null;
   onClick: () => void;
 }) {
@@ -306,6 +315,7 @@ function BeaconTile({
       />
       <span className={cn('font-semibold leading-none tabular-nums', num.isShort ? 'text-2xl' : 'text-lg')}>{num.text}</span>
       <Battery value={status?.battery} />
+      <ModeBadge status={status} modes={modes} />
       <span
         className={cn(
           'w-full truncate text-[11px] font-medium',
@@ -323,6 +333,7 @@ function BeaconSheet({
   beacon,
   status,
   use,
+  modes,
   lastName,
   isAdmin,
   profiles,
@@ -333,6 +344,7 @@ function BeaconSheet({
   beacon: Beacon;
   status: BeaconStatus | undefined;
   use: Use | undefined;
+  modes: TrackingMode[];
   lastName: string | undefined;
   isAdmin: boolean;
   profiles: Profile[];
@@ -376,6 +388,10 @@ function BeaconSheet({
               <Dot className={online ? 'bg-emerald-400' : 'bg-foreground/30'} />
               {ago(status?.last_contact)}
             </div>
+          </div>
+          <div className="col-span-2 rounded-xl border border-input p-3">
+            <div className="text-xs text-muted-foreground">Mode de suivi</div>
+            <ModeDetail status={status} modes={modes} />
           </div>
           <div className="col-span-2 rounded-xl border border-input p-3">
             <div className="text-xs text-muted-foreground">Dernière position GPS</div>
@@ -614,5 +630,70 @@ function AddSheet({
         <ErrorNote error={error} />
       </div>
     </Sheet>
+  );
+}
+
+/** Modes de suivi (libellés, couleurs), lus une fois. */
+function useModes(): TrackingMode[] {
+  const [modes, setModes] = useState<TrackingMode[]>([]);
+  useEffect(() => {
+    listModes()
+      .then(setModes)
+      .catch(() => setModes([]));
+  }, []);
+  return modes;
+}
+
+function hhmm(iso: string) {
+  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Mode actuel de la balise sur la tuile, et le prochain changement programmé. */
+function ModeBadge({ status, modes }: { status: BeaconStatus | undefined; modes: TrackingMode[] }) {
+  if (!status?.config_name && !status?.mode_code) return null;
+  const mode = modes.find((m) => m.code === status.mode_code);
+  const next = modes.find((m) => m.code === status.next_mode_code);
+  return (
+    <span className="w-full min-w-0 text-[11px] leading-tight">
+      <span className="flex min-w-0 items-center gap-1">
+        <span className={cn('h-2 w-2 flex-none rounded-full', mode ? modeColor(mode.code) : 'bg-foreground/30')} />
+        <span className={cn('truncate font-semibold', !mode && 'font-normal italic text-muted-foreground')}>
+          {mode?.label ?? status.config_name}
+        </span>
+      </span>
+      {next && status.next_mode_at && (
+        <span className="mt-0.5 block truncate text-muted-foreground">
+          → {next.label} à {hhmm(status.next_mode_at)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function ModeDetail({ status, modes }: { status: BeaconStatus | undefined; modes: TrackingMode[] }) {
+  const mode = modes.find((m) => m.code === status?.mode_code);
+  const next = modes.find((m) => m.code === status?.next_mode_code);
+  if (!status?.config_name) return <div className="mt-1 text-sm text-muted-foreground">inconnu</div>;
+  return (
+    <div className="mt-1 space-y-1 text-sm">
+      <div className="flex items-center gap-2">
+        <span className={cn('h-2.5 w-2.5 rounded-full', mode ? modeColor(mode.code) : 'bg-foreground/30')} />
+        <span className="font-semibold">{mode?.label ?? status.config_name}</span>
+        {mode ? (
+          <span className="text-xs text-muted-foreground">config « {status.config_name} »</span>
+        ) : (
+          <span className="text-xs text-muted-foreground">config posée hors de l’app</span>
+        )}
+        {mode && !mode.is_standby && <ModeInfoButton mode={mode} className="ml-auto" />}
+      </div>
+      {next && status.next_mode_at && (
+        <div className="text-xs text-muted-foreground">
+          Passe en <b className="text-foreground">{next.label}</b> à {hhmm(status.next_mode_at)}
+          {new Date(status.next_mode_at).toDateString() !== new Date().toDateString() &&
+            ` le ${new Date(status.next_mode_at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })}`}
+          .
+        </div>
+      )}
+    </div>
   );
 }

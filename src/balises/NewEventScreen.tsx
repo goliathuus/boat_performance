@@ -14,6 +14,7 @@ import {
   listBeacons,
   listEventBeacons,
   listEvents,
+  listEventSegments,
   listModes,
   listProfiles,
   type Beacon,
@@ -24,6 +25,7 @@ import {
 } from './api';
 import { Card, Choice, ErrorNote, Field, SectionTitle, beaconLabel, inputClass, navigate } from './ui';
 import { Battery, useBeaconsStatus } from './beaconVisuals';
+import { BudgetMeters, ModePlanner, PlanBar, normalizePlan, planBudget, type PlanSlot } from './ModePlanner';
 
 /** Durées rapides (en heures) : elles remplissent l'heure de fin. */
 const QUICK_HOURS = [6, 12] as const;
@@ -63,7 +65,9 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
   // Durée rapide choisie (la fin suit le départ), ou null si la fin a été saisie à la main.
   const [quick, setQuick] = useState<Quick | null>(6);
   const [endAt, setEndAt] = useState('');
-  const [modeCode, setModeCode] = useState('');
+  // Planning du suivi : créneaux en minutes depuis le départ.
+  const [plan, setPlan] = useState<PlanSlot[]>([]);
+  const [planning, setPlanning] = useState(false);
   const [picked, setPicked] = useState<Map<string, string>>(new Map()); // beacon_id → nom affiché
   const [busy, setBusy] = useState(false);
   const live = useBeaconsStatus();
@@ -80,13 +84,22 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
           isAdmin ? listProfiles() : Promise.resolve([] as Profile[]),
           from ? getEvent(from) : Promise.resolve(null),
         ]);
+        const sourceSegments = source ? await listEventSegments(source.id) : [];
         if (cancelled) return;
         setBeacons(bs);
         setModes(ms.filter((m) => !m.is_standby));
         setEvents(evs);
         setParticipations(parts);
         setAccounts(profs.filter((p) => !p.disabled_at));
-        setModeCode((source?.mode_code ?? ms.find((m) => m.is_default)?.code ?? ms[0]?.code) || '');
+        const defaultMode = (ms.find((m) => m.is_default && !m.is_standby) ?? ms.find((m) => !m.is_standby))?.code ?? '';
+        setPlan(
+          source && sourceSegments.length
+            ? sourceSegments.map((x) => ({
+                offsetMin: Math.round((new Date(x.starts_at).getTime() - new Date(source.starts_at).getTime()) / 60_000),
+                mode: x.mode_code,
+              }))
+            : [{ offsetMin: 0, mode: source?.mode_code ?? defaultMode }]
+        );
         if (source) {
           setName(source.name);
           setOwnerId(source.owner_id);
@@ -118,6 +131,15 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
       : spanMs > MAX_SPAN_MS
         ? 'Un entraînement dure 3 jours au maximum.'
         : null;
+
+  // Planning ramené à la durée choisie, et garde-fous.
+  const spanMin = Math.round(spanMs / 60_000);
+  const effectivePlan = periodError ? plan : normalizePlan(plan, spanMin);
+  const custom = effectivePlan.length > 1;
+  const overBudget = periodError ? [] : planBudget(effectivePlan, startsAt, endsAt, modes).filter((b) => b.over);
+  const budgetError = overBudget.length
+    ? overBudget.map((b) => `${b.labels} : ${b.limit} h au maximum`).join(' · ') + ' — découpe le planning (Low la nuit par exemple).'
+    : null;
 
   // Nom affiché la dernière fois pour chaque balise (participations triées, plus récentes d'abord).
   const lastName = useMemo(() => {
@@ -175,8 +197,8 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
       setError('Choisis au moins une balise.');
       return;
     }
-    if (periodError) {
-      setError(periodError);
+    if (periodError || budgetError) {
+      setError(periodError ?? budgetError);
       return;
     }
     setBusy(true);
@@ -185,7 +207,8 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
         name: name.trim(),
         startsAt,
         endsAt,
-        modeCode,
+        modeCode: effectivePlan[0].mode,
+        segments: effectivePlan.map((x) => ({ startsAt: new Date(startsAt.getTime() + x.offsetMin * 60_000), modeCode: x.mode })),
         beacons: [...picked].map(([beacon_id, display_name]) => {
           const b = beacons.find((x) => x.id === beacon_id)!;
           return { beacon_id, display_name: display_name.trim() || beaconLabel(b) };
@@ -200,6 +223,19 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
   };
 
   if (loading) return <LoadingSpinner text="Chargement…" />;
+
+  if (planning && !periodError) {
+    return (
+      <ModePlanner
+        plan={effectivePlan}
+        onChange={setPlan}
+        start={startsAt}
+        end={endsAt}
+        modes={modes}
+        onDone={() => setPlanning(false)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -276,16 +312,50 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
           </p>
         </div>
         <div className="space-y-2">
-          <span className="text-sm font-medium">Mode de suivi</span>
-          <Choice
-            value={modeCode}
-            onChange={setModeCode}
-            options={modes.map((m) => ({
-              value: m.code,
-              label: m.label,
-              hint: m.gps_interval_s ? `1 position / ${m.gps_interval_s} s` : m.description,
-            }))}
-          />
+          <div className="flex items-baseline justify-between">
+            <span className="text-sm font-medium">Mode de suivi</span>
+            <button
+              type="button"
+              disabled={!!periodError}
+              onClick={() => setPlanning(true)}
+              className="text-sm font-medium text-primary hover:underline disabled:opacity-50"
+            >
+              {custom ? 'Modifier le planning' : 'Personnaliser par créneaux'}
+            </button>
+          </div>
+          {custom ? (
+            <button type="button" onClick={() => setPlanning(true)} className="block w-full text-left">
+              <PlanBar plan={effectivePlan} start={startsAt} end={endsAt} modes={modes} />
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {modes.map((m) => {
+                const on = effectivePlan[0]?.mode === m.code;
+                return (
+                  <button
+                    key={m.code}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setPlan([{ offsetMin: 0, mode: m.code }])}
+                    className={cn(
+                      'rounded-2xl border px-3 py-2.5 text-left transition-colors',
+                      on ? 'border-primary bg-primary/15' : 'border-input text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    <span className="block font-semibold">{m.label}</span>
+                    <span className="block text-xs opacity-80">
+                      {m.gps_interval_s ? `1 position / ${m.gps_interval_s >= 60 ? `${m.gps_interval_s / 60} min` : `${m.gps_interval_s} s`}` : m.description}
+                      {m.budget_hours ? ` · ${m.budget_hours} h max` : ''}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!periodError && (custom || budgetError) && (
+            <BudgetMeters plan={effectivePlan} start={startsAt} end={endsAt} modes={modes} />
+          )}
+          {budgetError && <p className="text-xs text-red-300">{budgetError}</p>}
         </div>
       </Card>
 
@@ -362,7 +432,7 @@ export function NewEventScreen({ profile, from }: { profile: Profile; from?: str
         <Button variant="outline" size="lg" className="h-14 rounded-2xl" onClick={() => navigate({ name: 'home' })}>
           Annuler
         </Button>
-        <Button size="lg" className="h-14 flex-1 rounded-2xl text-base" disabled={busy || picked.size === 0 || !!periodError} onClick={launch}>
+        <Button size="lg" className="h-14 flex-1 rounded-2xl text-base" disabled={busy || picked.size === 0 || !!periodError || !!budgetError} onClick={launch}>
           {busy ? 'Lancement…' : when === 'now' ? `Lancer (${picked.size})` : `Programmer (${picked.size})`}
         </Button>
       </div>

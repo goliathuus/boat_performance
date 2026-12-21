@@ -39,6 +39,49 @@ export interface TrackingMode {
   is_default: boolean;
   is_standby: boolean;
   sort: number;
+  /** Modes qui partagent la même limite d'heures (Mode 1 et High). */
+  budget_group: string | null;
+  /** Heures au maximum par entraînement pour ce groupe (null = aucune limite). */
+  budget_hours: number | null;
+}
+
+/** Un créneau du planning : il dure jusqu'au début du suivant (ou la fin de l'entraînement). */
+export interface Segment {
+  starts_at: string;
+  mode_code: string;
+}
+
+/** Heures planifiées par groupe de limite, et dépassements. */
+export function modeBudget(
+  segments: Array<{ start: number; mode: string }>,
+  endMs: number,
+  modes: TrackingMode[]
+): Array<{ group: string; labels: string; used: number; limit: number; over: boolean }> {
+  const sorted = [...segments].sort((a, b) => a.start - b.start);
+  const used = new Map<string, number>();
+  sorted.forEach((seg, i) => {
+    const m = modes.find((x) => x.code === seg.mode);
+    if (!m?.budget_group) return;
+    const end = i + 1 < sorted.length ? sorted[i + 1].start : endMs;
+    used.set(m.budget_group, (used.get(m.budget_group) ?? 0) + Math.max(0, end - seg.start) / 3600_000);
+  });
+  const groups = [...new Set(modes.filter((m) => m.budget_group).map((m) => m.budget_group!))];
+  return groups.map((g) => {
+    const ms = modes.filter((m) => m.budget_group === g);
+    const limit = Math.max(...ms.map((m) => m.budget_hours ?? Infinity));
+    const u = used.get(g) ?? 0;
+    return { group: g, labels: ms.map((m) => m.label).join(' + '), used: u, limit, over: u > limit + 0.001 };
+  });
+}
+
+export async function listEventSegments(eventId: string): Promise<Segment[]> {
+  const { data, error } = await supabase
+    .from('event_segments')
+    .select('starts_at, mode_code')
+    .eq('event_id', eventId)
+    .order('starts_at');
+  if (error) fail('Lecture du planning', error);
+  return (data ?? []) as Segment[];
 }
 
 export interface EventRow {
@@ -163,6 +206,8 @@ export async function createEvent(input: {
   modeCode: string;
   beacons: Array<{ beacon_id: string; display_name: string }>;
   ownerId?: string;
+  /** Planning par créneaux ; sans lui, un seul créneau avec modeCode. */
+  segments?: Array<{ startsAt: Date; modeCode: string }>;
 }): Promise<string> {
   const { data, error } = await supabase.rpc('create_event', {
     p_name: input.name,
@@ -171,6 +216,9 @@ export async function createEvent(input: {
     p_mode_code: input.modeCode,
     p_beacons: input.beacons,
     p_owner_id: input.ownerId ?? null,
+    p_segments: input.segments
+      ? input.segments.map((x) => ({ starts_at: x.startsAt.toISOString(), mode_code: x.modeCode }))
+      : null,
   });
   if (error) fail('Lancement', error);
   return data as string;

@@ -16,6 +16,8 @@ import {
   listBeacons,
   listConfigCommands,
   listEventBeacons,
+  listEventSegments,
+  listModes,
   publicEventUrl,
   renameEvent,
   renameEventBeacon,
@@ -25,7 +27,10 @@ import {
   type EventBeaconRow,
   type EventRow,
   type Profile,
+  type Segment,
+  type TrackingMode,
 } from './api';
+import { PlanBar } from './ModePlanner';
 import { ErrorNote, SectionTitle, Sheet, beaconLabel, formatWhen, inputClass, navigate } from './ui';
 
 const MAX_SPAN_MS = 72 * 3600_000;
@@ -114,6 +119,8 @@ function ManageSheet({
   const [parts, setParts] = useState<EventBeaconRow[]>([]);
   const [beacons, setBeacons] = useState<Map<string, Beacon>>(new Map());
   const [commands, setCommands] = useState<ConfigCommand[]>([]);
+  const [segments, setSegments] = useState<Segment[]>([]);
+  const [modes, setModes] = useState<TrackingMode[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -132,8 +139,16 @@ function ManageSheet({
     let cancelled = false;
     (async () => {
       try {
-        const [p, b, c] = await Promise.all([listEventBeacons([event.id]), listBeacons({ includeRemoved: true }), listConfigCommands(event.id)]);
+        const [p, b, c, sg, ms] = await Promise.all([
+          listEventBeacons([event.id]),
+          listBeacons({ includeRemoved: true }),
+          listConfigCommands(event.id),
+          listEventSegments(event.id),
+          listModes(),
+        ]);
         if (cancelled) return;
+        setSegments(sg);
+        setModes(ms);
         setParts(p.sort((x, y) => x.display_name.localeCompare(y.display_name)));
         setBeacons(new Map(b.map((x) => [x.id, x])));
         setCommands(c);
@@ -197,6 +212,21 @@ function ManageSheet({
           {formatWhen(event.starts_at)} → {formatWhen(effectiveEnd(event))}
           {event.stopped_at && ' (arrêté)'}
         </div>
+
+        {segments.length > 0 && (
+          <section>
+            <SectionTitle>Planning du suivi</SectionTitle>
+            <PlanBar
+              plan={segments.map((x) => ({
+                offsetMin: Math.round((new Date(x.starts_at).getTime() - new Date(event.starts_at).getTime()) / 60_000),
+                mode: x.mode_code,
+              }))}
+              start={new Date(event.starts_at)}
+              end={new Date(event.ends_at)}
+              modes={modes}
+            />
+          </section>
+        )}
 
         <section>
           <SectionTitle>Lien à partager</SectionTitle>

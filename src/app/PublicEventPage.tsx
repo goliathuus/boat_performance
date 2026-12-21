@@ -1,27 +1,11 @@
-import { useCallback, useEffect, useRef, useState, lazy, Suspense, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useReplayStore } from '@/state/useReplayStore';
-import { useReplayClock } from '@/hooks/useReplayClock';
-import { ReplayMapWithData } from '@/components/replay/ReplayMap';
-import { BoatListPanel } from '@/components/replay/BoatListPanel';
-import { BoatListWidget } from '@/components/replay/BoatListWidget';
-import { GateRankingWidget } from '@/components/replay/GateRankingWidget';
-import { ReplayControls } from '@/components/replay/ReplayControls';
-import { ToolsPanel } from '@/components/replay/ToolsPanel';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { FullscreenButton } from '@/components/replay/FullscreenButton';
 import { WindBackdrop } from '@/components/ui/WindBackdrop';
-import { BrandMark, BrandWordmark } from '@/components/ui/brand';
-import { formatDateRange } from '@/lib/time';
-import { cn } from '@/lib/utils';
+import { BrandWordmark } from '@/components/ui/brand';
 import { usePublicEvent } from '@/hooks/usePublicEvent';
 import { usePublicTelemetry } from '@/hooks/usePublicTelemetry';
-import type { Crossing, Gate, Result } from '@/types';
-
-// La vue 3D tire three.js, drei et un modele GLB de ~21 Mo : chargee a la demande
-// pour ne pas peser sur le premier rendu de la carte.
-const Replay3DView = lazy(() =>
-  import('@/views/Replay3DView').then((m) => ({ default: m.Replay3DView }))
-);
+import { ReplayStage } from './ReplayStage';
 
 interface PublicEventPageProps {
   token: string;
@@ -40,27 +24,6 @@ export function PublicEventPage({ token, onBack, actions }: PublicEventPageProps
   const selectedSessionIds = useReplayStore((state) => state.selectedSessionIds);
   const globalTMin = useReplayStore((state) => state.globalTMin);
   const globalTMax = useReplayStore((state) => state.globalTMax);
-  const setWindowStartTime = useReplayStore((state) => state.setWindowStartTime);
-  const [activeTool, setActiveTool] = useState<string | null>(null);
-  const [openWidgets, setOpenWidgets] = useState<Set<string>>(() => new Set(['wind']));
-  const toggleWind = useCallback(() => {
-    setOpenWidgets((prev) => {
-      const next = new Set(prev);
-      if (next.has('wind')) next.delete('wind');
-      else next.add('wind');
-      return next;
-    });
-  }, []);
-  const [replayViewMode, setReplayViewMode] = useState<'2d' | '3d'>('2d');
-  const [gateStart, setGateStart] = useState<Gate | null>(null);
-  const [gateFinish, setGateFinish] = useState<Gate | null>(null);
-  const [gateDrawMode, setGateDrawMode] = useState<'none' | 'drawStart' | 'drawFinish'>('none');
-  const [gateStartPartial, setGateStartPartial] = useState<{ lat: number; lon: number } | null>(null);
-  const [gateFinishPartial, setGateFinishPartial] = useState<{ lat: number; lon: number } | null>(null);
-  const [selectedBoatId, setSelectedBoatId] = useState<string | null>(null);
-  const [rankings, setRankings] = useState<Result[]>([]);
-  const [crossingsByBoat, setCrossingsByBoat] = useState<Map<string, { start?: Crossing; finish?: Crossing }>>(new Map());
-  const centerOnBoatRef = useRef<((sessionId: string, currentTime: number) => void) | null>(null);
 
   useEffect(() => {
     resetReplay();
@@ -90,37 +53,6 @@ export function PublicEventPage({ token, onBack, actions }: PublicEventPageProps
 
   const { loading: loadingTelemetry, error: telemetryError, live } = usePublicTelemetry(token, event?.ends_at ?? null);
 
-  const clock = useReplayClock(
-    globalTMin ?? 0,
-    globalTMin ?? 0,
-    globalTMax ?? (globalTMin ?? 0)
-  );
-
-  const clockInitializedRef = useRef(false);
-  useEffect(() => {
-    if (loadingTelemetry) {
-      clockInitializedRef.current = false;
-      return;
-    }
-    if (globalTMin !== null && globalTMax !== null && !clockInitializedRef.current) {
-      clock.setCurrentTime(globalTMax);
-      setWindowStartTime(globalTMin, globalTMax);
-      clockInitializedRef.current = true;
-    }
-  }, [globalTMin, globalTMax, loadingTelemetry, clock, setWindowStartTime]);
-
-  // Direct : si l'on regardait la fin de la trace, on suit les nouveaux points.
-  const prevTMaxRef = useRef<number | null>(null);
-  useEffect(() => {
-    const prev = prevTMaxRef.current;
-    prevTMaxRef.current = globalTMax;
-    if (!live || prev === null || globalTMax === null || globalTMax <= prev) return;
-    if (clock.currentTime >= prev - 2000) clock.setCurrentTime(globalTMax);
-  }, [globalTMax, live, clock]);
-
-  const handleMapReady = useCallback((centerOnBoat: (sessionId: string, currentTime: number) => void) => {
-    centerOnBoatRef.current = centerOnBoat;
-  }, []);
 
   const statusExtras = (onBack || actions) && (
     <div className="flex flex-wrap items-center justify-center gap-2">
@@ -205,164 +137,19 @@ export function PublicEventPage({ token, onBack, actions }: PublicEventPageProps
   }
 
   return (
-    <div className="dark bg-background text-foreground w-screen app-shell overflow-hidden flex flex-col">
-      {/*
-        En-tete public : meme grammaire que la barre du replay (pastilles
-        vitrees sur une ligne). L'evenement remplace le bouton retour ; les
-        dates disparaissent sur telephone pour laisser la carte respirer.
-      */}
-      <div className="absolute left-2 right-14 top-2 z-[1000] flex items-center gap-2 safe-top sm:left-16 sm:right-auto sm:top-3 sm:max-w-[calc(100%-4rem-15rem)]">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Mes entraînements"
-            className="glass grid h-10 w-10 flex-none place-items-center rounded-full border text-lg"
-          >
-            ←
-          </button>
-        )}
-        <div className="glass flex h-10 min-w-0 items-center gap-2.5 rounded-full border py-1 pl-1.5 pr-4">
-          <BrandMark className="h-7 w-7 rounded-full" />
-          <div className="min-w-0 leading-tight">
-            <div className="truncate text-sm font-semibold">{event.title}</div>
-            {event.starts_at && (
-              <div className="hidden truncate text-[11px] text-muted-foreground tabular-nums sm:block">
-                {formatDateRange(event.starts_at, event.ends_at ?? null)}
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="glass flex h-10 flex-none items-center rounded-full border p-1" role="group" aria-label="Vue">
-          {(['2d', '3d'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={replayViewMode === mode}
-              onClick={() => setReplayViewMode(mode)}
-              className={cn(
-                'h-8 rounded-full px-3.5 text-sm font-semibold transition-colors',
-                replayViewMode === mode ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:text-foreground'
-              )}
-            >
-              {mode.toUpperCase()}
-            </button>
-          ))}
-        </div>
-        {live && (
-          <span className="glass flex h-10 flex-none items-center gap-2 rounded-full border px-3.5 text-sm font-semibold text-emerald-300">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-            Direct
-          </span>
-        )}
-        <FullscreenButton className="glass h-10 w-10 flex-none rounded-full" />
-        {actions}
-      </div>
-
-      <div className="flex-1 relative">
-        <ToolsPanel
-          activeTool={activeTool}
-          onToolChange={setActiveTool}
-          openWidgets={openWidgets}
-          onToggleWidget={(widgetId) => {
-            setOpenWidgets((prev) => {
-              const next = new Set(prev);
-              if (widgetId === 'boatList' || widgetId === 'gateRanking') {
-                next.delete('boatList');
-                next.delete('gateRanking');
-                if (!prev.has(widgetId)) {
-                  next.add(widgetId);
-                }
-              } else if (next.has(widgetId)) {
-                next.delete(widgetId);
-              } else {
-                next.add(widgetId);
-              }
-              return next;
-            });
-          }}
-        />
-        {replayViewMode === '2d' ? (
-          <ReplayMapWithData
-            currentTime={clock.currentTime}
-            onMapReady={handleMapReady}
-            activeTool={activeTool}
-            isGateRankingOpen={openWidgets.has('gateRanking')}
-            gateStart={gateStart}
-            gateFinish={gateFinish}
-            gateDrawMode={gateDrawMode}
-            gateStartPartial={gateStartPartial}
-            gateFinishPartial={gateFinishPartial}
-            rankings={rankings}
-            crossingsByBoat={crossingsByBoat}
-            selectedBoatId={selectedBoatId}
-            onSetGateStart={setGateStart}
-            onSetGateFinish={setGateFinish}
-            onSetGateDrawMode={setGateDrawMode}
-            onSetGateStartPartial={setGateStartPartial}
-            onSetGateFinishPartial={setGateFinishPartial}
-            onSetRankings={setRankings}
-            onSetCrossingsByBoat={setCrossingsByBoat}
-            onSetSelectedBoatId={setSelectedBoatId}
-            showWind={openWidgets.has('wind')}
-            onToggleWind={toggleWind}
-          />
-        ) : (
-          <Suspense fallback={<div className="w-full h-full flex items-center justify-center"><LoadingSpinner /></div>}>
-            <Replay3DView currentTime={clock.currentTime} />
-          </Suspense>
-        )}
-        <BoatListWidget
-          currentTime={clock.currentTime}
-          onCenterBoat={(sessionId) => {
-            if (centerOnBoatRef.current) {
-              centerOnBoatRef.current(sessionId, clock.currentTime);
-            }
-          }}
-        />
-        {openWidgets.has('boatList') && (
-          <div className="absolute inset-y-0 right-0 z-[1000] max-w-full">
-            <BoatListPanel
-              currentTime={clock.currentTime}
-              onCenterBoat={(sessionId) => {
-                if (centerOnBoatRef.current) {
-                  centerOnBoatRef.current(sessionId, clock.currentTime);
-                }
-              }}
-            />
-          </div>
-        )}
-        {openWidgets.has('gateRanking') && (
-          <div className="absolute inset-y-0 right-0 z-[1000] max-w-full">
-            <GateRankingWidget
-              gateStart={gateStart}
-              gateFinish={gateFinish}
-              gateDrawMode={gateDrawMode}
-              gateStartPartial={gateStartPartial}
-              gateFinishPartial={gateFinishPartial}
-              rankings={rankings}
-              crossingsByBoat={crossingsByBoat}
-              selectedBoatId={selectedBoatId}
-              onSetGateStart={setGateStart}
-              onSetGateFinish={setGateFinish}
-              onSetGateDrawMode={setGateDrawMode}
-              onSetGateStartPartial={setGateStartPartial}
-              onSetGateFinishPartial={setGateFinishPartial}
-              onSetRankings={setRankings}
-              onSetCrossingsByBoat={setCrossingsByBoat}
-              onSetSelectedBoatId={setSelectedBoatId}
-            />
-          </div>
-        )}
-      </div>
-
-      <ReplayControls currentTime={clock.currentTime} setCurrentTime={clock.setCurrentTime} />
-    </div>
+    <ReplayStage
+      title={event.title}
+      startsAt={event.starts_at}
+      endsAt={event.ends_at}
+      live={live}
+      onBack={onBack}
+      actions={actions}
+    />
   );
 }
 
 /** Ecran d'attente ou d'erreur de la page publique, au style des pages hors carte. */
-function PublicStatus({ title, text, children }: { title?: string; text?: string; children?: ReactNode }) {
+export function PublicStatus({ title, text, children }: { title?: string; text?: string; children?: ReactNode }) {
   return (
     <div className="relative w-screen app-shell flex items-center justify-center px-5">
       <WindBackdrop />

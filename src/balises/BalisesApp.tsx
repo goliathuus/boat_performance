@@ -13,6 +13,7 @@ import { NewEventScreen } from './NewEventScreen';
 import { BeaconsScreen } from './BeaconsScreen';
 import { AccountsScreen } from './AccountsScreen';
 import { EventScreen } from './EventScreen';
+import { CsvReplayScreen } from './CsvReplay';
 import { Screen, Tabs, parseRoute, type Route } from './ui';
 
 // Le lien d'invitation ou de « mot de passe oublié » arrive avec type=invite|recovery
@@ -101,6 +102,7 @@ export function BalisesApp() {
     );
   }
 
+  if (route.name === 'csv') return <CsvReplayScreen />;
   if (route.name === 'event') return <EventScreen key={route.id} id={route.id} profile={profile} manage={route.manage} />;
 
   const isAdmin = profile.role === 'admin';

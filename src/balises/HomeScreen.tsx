@@ -15,12 +15,14 @@ import {
   type Profile,
 } from './api';
 import { Card, ErrorNote, SectionTitle, formatWhen, navigate } from './ui';
+import { CsvReplayButton } from './CsvReplay';
 
 export function HomeScreen({ profile }: { profile: Profile }) {
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [participants, setParticipants] = useState<EventBeaconRow[]>([]);
   const [owners, setOwners] = useState<Map<string, Profile>>(new Map());
   const [error, setError] = useState<string | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
   const isAdmin = profile.role === 'admin';
 
   useEffect(() => {
@@ -134,6 +136,8 @@ export function HomeScreen({ profile }: { profile: Profile }) {
       <Button size="lg" className="mb-6 h-14 w-full rounded-2xl text-base" onClick={() => navigate({ name: 'new' })}>
         + Nouvel entraînement
       </Button>
+      <CsvReplayButton onError={setCsvError} />
+      <ErrorNote error={csvError} />
       <ErrorNote error={error} />
       {events === null && !error && <LoadingSpinner text="Chargement…" />}
       {events && events.length === 0 && (

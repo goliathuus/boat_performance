@@ -9,6 +9,7 @@ export type Route =
   | { name: 'new'; from?: string }
   | { name: 'beacons' }
   | { name: 'accounts' }
+  | { name: 'csv' }
   | { name: 'event'; id: string; manage?: boolean };
 
 export function parseRoute(hash = window.location.hash): Route {
@@ -18,6 +19,7 @@ export function parseRoute(hash = window.location.hash): Route {
   if (parts[0] === 'nouveau') return { name: 'new', from: params.get('depuis') ?? undefined };
   if (parts[0] === 'balises') return { name: 'beacons' };
   if (parts[0] === 'comptes') return { name: 'accounts' };
+  if (parts[0] === 'csv') return { name: 'csv' };
   if (parts[0] === 'e' && parts[1]) return { name: 'event', id: parts[1], manage: params.has('gerer') };
   return { name: 'home' };
 }
@@ -30,6 +32,8 @@ export function routeHash(r: Route): string {
       return '#/balises';
     case 'accounts':
       return '#/comptes';
+    case 'csv':
+      return '#/csv';
     case 'event':
       return r.manage ? `#/e/${r.id}?gerer` : `#/e/${r.id}`;
     default:

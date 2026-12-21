@@ -34,12 +34,25 @@ export function formatInterval(s: number): string {
   return s % 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${s / 3600} h`;
 }
 
+/**
+ * Intervalle réel du réveil « calendrier » : la balise se réveille aux pas actifs
+ * du calendrier (576 pas de 2,5 min par jour, ou 96 pas de 15 min par semaine).
+ */
+function calendarInterval(cal: ModeConfig['gps_cal'], fallback: number): number {
+  const n = cal?.val?.filter((v) => v === 1).length ?? 0;
+  if (!cal || n === 0) return fallback;
+  const span = cal.weekly ? 7 * 86400 : 86400;
+  return Math.round(span / n);
+}
+
 /** Règles distinctes d'une liste de configs (mask, interval). */
-function rules(masks: Array<{ mask: number; interval: number }> | null) {
+function rules(masks: Array<{ mask: number; interval: number }> | null, cal: ModeConfig['gps_cal']) {
   const seen = new Map<string, { label: string; interval: number; advanced: boolean }>();
-  (masks ?? []).forEach(({ mask, interval }) => {
+  (masks ?? []).forEach(({ mask, interval: raw }) => {
+    let interval = raw;
     if (!mask) return;
     const label = conditionLabel(mask);
+    if (mask === 1) interval = calendarInterval(cal, interval);
     const key = `${label}|${interval}`;
     if (!seen.has(key)) seen.set(key, { label, interval, advanced: !!(mask & ~KNOWN) });
   });
@@ -81,8 +94,8 @@ function ModeInfoContent({ mode }: { mode: TrackingMode }) {
       </p>
     );
   }
-  const gps = rules(cfg.gps);
-  const gsm = rules(cfg.gsm);
+  const gps = rules(cfg.gps, cfg.gps_cal);
+  const gsm = rules(cfg.gsm, cfg.gsm_cal);
   const fastestSend = gsm.find((r) => r.label !== 'Au repos');
 
   return (

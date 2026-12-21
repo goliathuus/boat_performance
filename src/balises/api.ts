@@ -81,6 +81,9 @@ export interface ModeConfig {
   preset_name: string | null;
   gps: Array<{ mask: number; interval: number }> | null;
   gsm: Array<{ mask: number; interval: number }> | null;
+  /** Calendrier de réveil : 576 pas de 2,5 min par jour (ou 96 pas de 15 min par semaine), 1 = actif. */
+  gps_cal: { val: number[]; weekly: boolean; offset: number } | null;
+  gsm_cal: { val: number[]; weekly: boolean; offset: number } | null;
 }
 
 export async function getModeConfigs(): Promise<ModeConfig[]> {

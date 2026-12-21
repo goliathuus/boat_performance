@@ -1,0 +1,355 @@
+/**
+ * Accès aux données du produit balises Solustop (projet Supabase balises-solustop).
+ * Les points des balises ne sont jamais stockés : ils sont lus chez Soluweb
+ * par les RPC get_event_points / public_get_event_points.
+ */
+import { supabase } from '@/lib/supabase';
+import type { TrackPoint } from '@/domain/types';
+
+export type Role = 'admin' | 'coach';
+
+export interface Profile {
+  id: string;
+  role: Role;
+  club_name: string;
+  coach_name: string;
+  email: string | null;
+  disabled_at: string | null;
+  created_at: string;
+}
+
+export interface Beacon {
+  id: string;
+  solustop_account_id: string;
+  serial: string;
+  solustop_mobile_id: number;
+  solustop_system_id: number | null;
+  short_number: number | null;
+  owner_id: string | null;
+  removed_at: string | null;
+  created_at: string;
+}
+
+export interface TrackingMode {
+  code: string;
+  label: string;
+  description: string;
+  gps_interval_s: number | null;
+  movement_gps_on: boolean;
+  is_default: boolean;
+  is_standby: boolean;
+  sort: number;
+}
+
+export interface EventRow {
+  id: string;
+  owner_id: string;
+  name: string;
+  starts_at: string;
+  ends_at: string;
+  mode_code: string;
+  share_token: string;
+  stopped_at: string | null;
+  created_at: string;
+}
+
+export interface EventBeaconRow {
+  id: string;
+  event_id: string;
+  beacon_id: string;
+  display_name: string;
+  created_at: string;
+}
+
+export interface ConfigCommand {
+  id: string;
+  event_id: string | null;
+  beacon_id: string;
+  mode_code: string;
+  apply_at: string;
+  status: 'pending' | 'scheduled' | 'failed' | 'cancelled';
+  response: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export type EventStatus = 'active' | 'upcoming' | 'expired';
+
+export function effectiveEnd(e: Pick<EventRow, 'ends_at' | 'stopped_at'>): Date {
+  const end = new Date(e.ends_at);
+  if (e.stopped_at) {
+    const stop = new Date(e.stopped_at);
+    return stop < end ? stop : end;
+  }
+  return end;
+}
+
+export function eventStatus(e: Pick<EventRow, 'starts_at' | 'ends_at' | 'stopped_at'>, now = new Date()): EventStatus {
+  if (now < new Date(e.starts_at)) return 'upcoming';
+  if (now >= effectiveEnd(e)) return 'expired';
+  return 'active';
+}
+
+function fail(what: string, error: { message: string } | null): never {
+  throw new Error(`${what} : ${error?.message ?? 'erreur inconnue'}`);
+}
+
+// ---------------------------------------------------------------------------
+// Compte connecté
+// ---------------------------------------------------------------------------
+export async function getMyProfile(): Promise<Profile | null> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  if (error) fail('Lecture du profil', error);
+  return data as Profile | null;
+}
+
+// ---------------------------------------------------------------------------
+// Entraîneur et admin
+// ---------------------------------------------------------------------------
+export async function listModes(): Promise<TrackingMode[]> {
+  const { data, error } = await supabase.from('tracking_modes').select('*').order('sort');
+  if (error) fail('Lecture des modes', error);
+  return (data ?? []) as TrackingMode[];
+}
+
+/** Balises du parc visibles (les siennes pour un entraîneur, toutes pour l'admin). */
+export async function listBeacons(opts: { includeRemoved?: boolean } = {}): Promise<Beacon[]> {
+  let q = supabase.from('beacons').select('*').order('short_number', { ascending: true, nullsFirst: false }).order('serial');
+  if (!opts.includeRemoved) q = q.is('removed_at', null);
+  const { data, error } = await q;
+  if (error) fail('Lecture des balises', error);
+  return (data ?? []) as Beacon[];
+}
+
+export async function listEvents(): Promise<EventRow[]> {
+  const { data, error } = await supabase.from('events').select('*').order('starts_at', { ascending: false });
+  if (error) fail('Lecture des entraînements', error);
+  return (data ?? []) as EventRow[];
+}
+
+export async function getEvent(id: string): Promise<EventRow | null> {
+  const { data, error } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
+  if (error) fail('Lecture de l’entraînement', error);
+  return data as EventRow | null;
+}
+
+/** Toutes les participations visibles, les plus récentes d'abord. */
+export async function listEventBeacons(eventIds?: string[]): Promise<EventBeaconRow[]> {
+  let q = supabase
+    .from('event_beacons')
+    .select('id, event_id, beacon_id, display_name, created_at')
+    .order('created_at', { ascending: false });
+  if (eventIds) q = q.in('event_id', eventIds);
+  const { data, error } = await q;
+  if (error) fail('Lecture des participations', error);
+  return (data ?? []) as EventBeaconRow[];
+}
+
+export async function listConfigCommands(eventId: string): Promise<ConfigCommand[]> {
+  const { data, error } = await supabase
+    .from('config_commands')
+    .select('*')
+    .eq('event_id', eventId)
+    .order('created_at');
+  if (error) fail('Lecture des envois de configuration', error);
+  return (data ?? []) as ConfigCommand[];
+}
+
+export async function createEvent(input: {
+  name: string;
+  startsAt: Date;
+  endsAt: Date;
+  modeCode: string;
+  beacons: Array<{ beacon_id: string; display_name: string }>;
+  ownerId?: string;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc('create_event', {
+    p_name: input.name,
+    p_starts_at: input.startsAt.toISOString(),
+    p_ends_at: input.endsAt.toISOString(),
+    p_mode_code: input.modeCode,
+    p_beacons: input.beacons,
+    p_owner_id: input.ownerId ?? null,
+  });
+  if (error) fail('Lancement', error);
+  return data as string;
+}
+
+export async function stopEvent(eventId: string): Promise<void> {
+  const { error } = await supabase.rpc('stop_event', { p_event_id: eventId });
+  if (error) fail('Arrêt', error);
+}
+
+export async function extendEvent(eventId: string, newEnd: Date): Promise<void> {
+  const { error } = await supabase.rpc('extend_event', { p_event_id: eventId, p_new_ends_at: newEnd.toISOString() });
+  if (error) fail('Prolongation', error);
+}
+
+export async function renameEvent(eventId: string, name: string): Promise<void> {
+  const { error } = await supabase.from('events').update({ name }).eq('id', eventId);
+  if (error) fail('Renommage', error);
+}
+
+export async function renameEventBeacon(eventBeaconId: string, displayName: string): Promise<void> {
+  const { error } = await supabase.from('event_beacons').update({ display_name: displayName }).eq('id', eventBeaconId);
+  if (error) fail('Renommage', error);
+}
+
+// ---------------------------------------------------------------------------
+// Admin
+// ---------------------------------------------------------------------------
+export async function listProfiles(): Promise<Profile[]> {
+  const { data, error } = await supabase.from('profiles').select('*').order('club_name');
+  if (error) fail('Lecture des comptes', error);
+  return (data ?? []) as Profile[];
+}
+
+export async function updateProfile(id: string, patch: Partial<Pick<Profile, 'club_name' | 'coach_name' | 'disabled_at' | 'role'>>): Promise<void> {
+  const { error } = await supabase.from('profiles').update(patch).eq('id', id);
+  if (error) fail('Mise à jour du compte', error);
+}
+
+/** Crée le compte d'un client et lui envoie l'e-mail d'accès (Edge Function admin-invite). */
+export async function inviteClient(input: { email: string; club_name: string; coach_name: string }): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('admin-invite', {
+    body: { ...input, redirect_to: window.location.origin },
+  });
+  if (error) {
+    let message = error.message;
+    try {
+      const ctx = (error as { context?: Response }).context;
+      if (ctx) message = ((await ctx.json()) as { error?: string }).error ?? message;
+    } catch {
+      /* corps illisible : message générique */
+    }
+    throw new Error(`Invitation : ${message}`);
+  }
+  if (data && (data as { error?: string }).error) throw new Error(`Invitation : ${(data as { error: string }).error}`);
+}
+
+export interface SolustopAccount {
+  id: string;
+  name: string;
+  api_client: string;
+}
+
+export async function listSolustopAccounts(): Promise<SolustopAccount[]> {
+  const { data, error } = await supabase.from('solustop_accounts').select('id, name, api_client').order('name');
+  if (error) fail('Lecture des comptes Solustop', error);
+  return (data ?? []) as SolustopAccount[];
+}
+
+export interface SolustopBeacon {
+  serial: string;
+  solustop_mobile_id: number;
+  solustop_system_id: number | null;
+  beacon_id: string | null;
+}
+
+export async function listSolustopBeacons(accountId: string): Promise<SolustopBeacon[]> {
+  const { data, error } = await supabase.rpc('admin_list_solustop_beacons', { p_account: accountId });
+  if (error) fail('Lecture des balises chez Solustop', error);
+  return (data ?? []) as SolustopBeacon[];
+}
+
+export async function addBeacon(input: {
+  solustop_account_id: string;
+  serial: string;
+  solustop_mobile_id: number;
+  solustop_system_id: number | null;
+  short_number: number | null;
+  owner_id: string | null;
+}): Promise<void> {
+  // Une balise retirée puis rajoutée retrouve sa fiche (et son historique).
+  const { data: existing } = await supabase
+    .from('beacons')
+    .select('id')
+    .eq('solustop_account_id', input.solustop_account_id)
+    .eq('solustop_mobile_id', input.solustop_mobile_id)
+    .maybeSingle();
+  const { error } = existing
+    ? await supabase.from('beacons').update({ ...input, removed_at: null }).eq('id', existing.id)
+    : await supabase.from('beacons').insert(input);
+  if (error) fail('Ajout de la balise', error);
+}
+
+export async function updateBeacon(id: string, patch: Partial<Pick<Beacon, 'owner_id' | 'short_number' | 'removed_at'>>): Promise<void> {
+  const { error } = await supabase.from('beacons').update(patch).eq('id', id);
+  if (error) fail('Mise à jour de la balise', error);
+}
+
+// ---------------------------------------------------------------------------
+// Lien public (sans compte) et lecture des points
+// ---------------------------------------------------------------------------
+export interface PublicEvent {
+  id: string;
+  name: string;
+  starts_at: string;
+  ends_at: string;
+  mode: string;
+  beacons: Array<{ id: string; display_name: string }>;
+  tracks: Array<{ id: string; display_name: string }>;
+}
+
+export async function getPublicEvent(token: string): Promise<PublicEvent | null> {
+  const { data, error } = await supabase.rpc('public_get_event', { p_token: token });
+  if (error) fail('Lecture de l’entraînement', error);
+  return (data as PublicEvent | null) ?? null;
+}
+
+interface PointRow {
+  event_beacon_id: string;
+  ts: string;
+  lat: number;
+  lon: number;
+  speed_kmh: number | null;
+  course: number | null;
+}
+
+/** Points groupés par participation (id = event_beacon_id). */
+export async function getPublicEventPoints(token: string, since?: Date): Promise<Map<string, TrackPoint[]>> {
+  const { data, error } = await supabase.rpc('public_get_event_points', {
+    p_token: token,
+    p_since: since ? since.toISOString() : null,
+  });
+  if (error) fail('Lecture des positions', error);
+  const byBeacon = new Map<string, TrackPoint[]>();
+  for (const row of (data ?? []) as PointRow[]) {
+    const point: TrackPoint = { t: new Date(row.ts).getTime(), lat: row.lat, lon: row.lon };
+    if (row.speed_kmh != null) point.sog = row.speed_kmh / 1.852;
+    if (row.course != null) point.cog = row.course;
+    const list = byBeacon.get(row.event_beacon_id);
+    if (list) list.push(point);
+    else byBeacon.set(row.event_beacon_id, [point]);
+  }
+  return byBeacon;
+}
+
+interface ImportedRow {
+  track_id: string;
+  ts: string;
+  lat: number;
+  lon: number;
+  speed: number | null;
+  heading: number | null;
+}
+
+export async function getPublicImportedPoints(token: string): Promise<Map<string, TrackPoint[]>> {
+  const { data, error } = await supabase.rpc('public_get_imported_points', { p_token: token });
+  if (error) fail('Lecture des traces importées', error);
+  const byTrack = new Map<string, TrackPoint[]>();
+  for (const row of (data ?? []) as ImportedRow[]) {
+    const point: TrackPoint = { t: new Date(row.ts).getTime(), lat: row.lat, lon: row.lon };
+    if (row.speed != null) point.sog = row.speed;
+    if (row.heading != null) point.cog = row.heading;
+    const list = byTrack.get(row.track_id);
+    if (list) list.push(point);
+    else byTrack.set(row.track_id, [point]);
+  }
+  return byTrack;
+}
+
+export function publicEventUrl(token: string): string {
+  return `${window.location.origin}/public/${token}`;
+}

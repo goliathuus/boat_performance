@@ -25,9 +25,13 @@ const Replay3DView = lazy(() =>
 
 interface PublicEventPageProps {
   token: string;
+  /** Retour (vue entraîneur) : affiche une flèche avant le titre. */
+  onBack?: () => void;
+  /** Actions supplémentaires (vue entraîneur : partager, prolonger, arrêter). */
+  actions?: ReactNode;
 }
 
-export function PublicEventPage({ token }: PublicEventPageProps) {
+export function PublicEventPage({ token, onBack, actions }: PublicEventPageProps) {
   const { event, sessions: publicSessions, loading: loadingEvent, error: eventError } = usePublicEvent(token);
   const resetReplay = useReplayStore((state) => state.reset);
   const addSessions = useReplayStore((state) => state.addSessions);
@@ -84,7 +88,7 @@ export function PublicEventPage({ token }: PublicEventPageProps) {
     setSelectedSessions(toAdd.map((s) => s.sessionId));
   }, [event, publicSessions, addSessions, setSelectedSessions]);
 
-  const { loading: loadingTelemetry, error: telemetryError } = usePublicTelemetry(token);
+  const { loading: loadingTelemetry, error: telemetryError, live } = usePublicTelemetry(token, event?.ends_at ?? null);
 
   const clock = useReplayClock(
     globalTMin ?? 0,
@@ -105,9 +109,29 @@ export function PublicEventPage({ token }: PublicEventPageProps) {
     }
   }, [globalTMin, globalTMax, loadingTelemetry, clock, setWindowStartTime]);
 
+  // Direct : si l'on regardait la fin de la trace, on suit les nouveaux points.
+  const prevTMaxRef = useRef<number | null>(null);
+  useEffect(() => {
+    const prev = prevTMaxRef.current;
+    prevTMaxRef.current = globalTMax;
+    if (!live || prev === null || globalTMax === null || globalTMax <= prev) return;
+    if (clock.currentTime >= prev - 2000) clock.setCurrentTime(globalTMax);
+  }, [globalTMax, live, clock]);
+
   const handleMapReady = useCallback((centerOnBoat: (sessionId: string, currentTime: number) => void) => {
     centerOnBoatRef.current = centerOnBoat;
   }, []);
+
+  const statusExtras = (onBack || actions) && (
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      {onBack && (
+        <button type="button" onClick={onBack} className="glass h-10 rounded-full border px-4 text-sm font-semibold">
+          ← Mes entraînements
+        </button>
+      )}
+      {actions}
+    </div>
+  );
 
   if (loadingEvent) {
     return (
@@ -137,21 +161,38 @@ export function PublicEventPage({ token }: PublicEventPageProps) {
     (id) => (sessions.get(id)?.points.length ?? 0) > 0
   );
 
-  if (!loadingTelemetry && selectedCount === 0) {
+  const startsAt = event.starts_at ? new Date(event.starts_at) : null;
+  if (startsAt && startsAt.getTime() > Date.now()) {
     return (
       <PublicStatus
-        title="Pas encore de session publiée"
-        text="Les traces apparaîtront ici dès que des bateaux auront été ajoutés à l’événement."
-      />
+        title={event.title}
+        text={`L’entraînement commence ${startsAt.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Les bateaux apparaîtront ici dès le départ.`}
+      >
+        {statusExtras}
+      </PublicStatus>
+    );
+  }
+
+  if (!loadingTelemetry && selectedCount === 0) {
+    return (
+      <PublicStatus title={event.title} text="Aucune balise n’est rattachée à cet entraînement.">
+        {statusExtras}
+      </PublicStatus>
     );
   }
 
   if (!loadingTelemetry && selectedCount > 0 && !hasAnyTelemetryPoints) {
     return (
       <PublicStatus
-        title="Aucune position enregistrée"
-        text="Les sessions existent, mais aucun point GPS n’a encore été reçu."
-      />
+        title={live ? 'En attente des premières positions' : 'Aucune position enregistrée'}
+        text={
+          live
+            ? 'Les balises n’ont pas encore envoyé de position. Une balise peut mettre jusqu’à 30 minutes à se réveiller : la page se met à jour toute seule.'
+            : 'Aucune balise n’a envoyé de position pendant cet entraînement.'
+        }
+      >
+        {statusExtras}
+      </PublicStatus>
     );
   }
 
@@ -171,6 +212,16 @@ export function PublicEventPage({ token }: PublicEventPageProps) {
         dates disparaissent sur telephone pour laisser la carte respirer.
       */}
       <div className="absolute left-2 right-14 top-2 z-[1000] flex items-center gap-2 safe-top sm:left-16 sm:right-auto sm:top-3 sm:max-w-[calc(100%-4rem-15rem)]">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Mes entraînements"
+            className="glass grid h-10 w-10 flex-none place-items-center rounded-full border text-lg"
+          >
+            ←
+          </button>
+        )}
         <div className="glass flex h-10 min-w-0 items-center gap-2.5 rounded-full border py-1 pl-1.5 pr-4">
           <BrandMark className="h-7 w-7 rounded-full" />
           <div className="min-w-0 leading-tight">
@@ -198,7 +249,14 @@ export function PublicEventPage({ token }: PublicEventPageProps) {
             </button>
           ))}
         </div>
+        {live && (
+          <span className="glass flex h-10 flex-none items-center gap-2 rounded-full border px-3.5 text-sm font-semibold text-emerald-300">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+            Direct
+          </span>
+        )}
         <FullscreenButton className="glass h-10 w-10 flex-none rounded-full" />
+        {actions}
       </div>
 
       <div className="flex-1 relative">

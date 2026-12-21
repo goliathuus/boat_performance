@@ -96,10 +96,17 @@ export function HomeScreen({ profile }: { profile: Profile }) {
               <span className="hidden md:inline">{eventStatus(e) === 'expired' ? 'Replay' : 'Carte'}</span>
             </a>
             <CopyLinkButton url={publicEventUrl(e.share_token)} />
-            <a href={`#/e/${e.id}?gerer`} className={actionClass} title="Modifier l’entraînement">
-              <Icon d={ICON_EDIT} />
-              <span className="hidden md:inline">Modifier</span>
-            </a>
+            {eventStatus(e) === 'expired' ? (
+              <a href={`#/nouveau?depuis=${e.id}`} className={actionClass} title="Relancer avec les mêmes bateaux">
+                <Icon d={ICON_REPLAY} />
+                <span className="hidden md:inline">Relancer</span>
+              </a>
+            ) : (
+              <a href={`#/e/${e.id}?gerer`} className={actionClass} title="Modifier l’entraînement">
+                <Icon d={ICON_EDIT} />
+                <span className="hidden md:inline">Modifier</span>
+              </a>
+            )}
           </div>
         </Card>
       </li>
@@ -148,6 +155,7 @@ const actionClass =
 
 const ICON_MAP = ['M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z', 'M9 4v14', 'M15 6v14'];
 const ICON_PLAY = ['M7 5v14l11-7z'];
+const ICON_REPLAY = ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5'];
 const ICON_EDIT = ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'];
 const ICON_LINK = ['M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1', 'M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1'];
 const ICON_CHECK = ['M5 12l5 5 9-10'];
